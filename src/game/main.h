@@ -1,0 +1,21 @@
+extern int32_t ParseHex(unsigned char *s);
+extern void GameFlow(void);
+struct s6;
+extern void OffsetRecords(struct s6 *p, struct s6 *end, int32_t delta);
+extern void OffsetRecordsMark(struct s6 *p, struct s6 *end, int32_t delta);
+
+extern char keep_screen;
+extern short ram_A86A;
+extern char ram_A9D0;
+extern char ram_AC48;
+extern char ram_AD5C;
+extern char ram_AEA0;
+extern char ram_AEB4;
+extern int32_t ram_B2F2;
+extern char ram_B342;
+extern char debug_capture;
+extern char ram_B3B6;
+extern int32_t ram_B5CC;
+extern char ram_B5E0;
+extern char debug_own_all;
+extern void game_exit(void);

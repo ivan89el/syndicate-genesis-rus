@@ -1,0 +1,46 @@
+#include "syn.h"
+
+extern short PrintPrompt(char *a_txt, char *c_txt, short plain);
+extern short DrawAgentPanels(void);
+extern short DrawAgentMods(short panel, uint16_t mods);
+extern void DrawAgentWeapons(short panel, struct slot *slots);
+extern short PrintHeading(unsigned char name, char right);
+extern short PrintModNames(uint16_t pmods);
+extern short DrawWeaponSlots(struct slot *slots);
+extern short DrawAgentRoster(void);
+extern short ToggleSquadMember(unsigned char cryo, unsigned char slot);
+extern short DrawAgentPortrait(unsigned char cryo);
+extern short RefillAmmo(uint16_t pslot);
+extern short PrintCash(void);
+extern short NthResearched(unsigned short kind, short num, char flag);
+extern short PrintShopInfo(unsigned char kind, unsigned char pid);
+extern short ListMods(void);
+extern short ListWeapons(void);
+extern short ListCarriedWeapons(struct slot *slots);
+extern short BuyMod(unsigned char mod, unsigned char slot, unsigned char check_only);
+extern short BuyWeapon(unsigned char wtype, unsigned char slot, char check_only);
+extern unsigned char CountSquadWeapons(unsigned char slot);
+extern unsigned char CountAgentWeapons(unsigned char agent);
+extern unsigned char InSquad(unsigned char cryo);
+extern unsigned char FreeAgentName(void);
+
+extern unsigned char weapon_uses_ammo[];
+extern unsigned short ammo_cost[];
+extern unsigned short max_ammo[];
+extern char *agent_names[];
+extern char *txt_empty[];
+extern char *txt_cost[3];
+extern char *txt_ammo[3];
+extern char *txt_range[3];
+extern char *txt_shot[3];
+extern char *mod_descriptions[][3];
+extern char *mod_names[][3];
+extern char *weapon_names[][3];
+extern uint32_t funds;
+extern short list_count;
+extern unsigned char focus_list;
+extern short body_shown;
+extern short body_wanted;
+extern unsigned char squad_size;
+extern unsigned char squad[];
+extern short text_y;

@@ -1,0 +1,63 @@
+#include "syn.h"
+
+extern short EquipScreen(void);
+extern short EquipBackdrop(void);
+extern short ModsScreen(void);
+extern short ModsBackdrop(void);
+extern short FormatNumber(char *buf, unsigned short n);
+extern int32_t DebriefScreen(void);
+extern char AdvanceResearch(void);
+extern short ResetResearch(void);
+extern short WeaponResearchName(unsigned char wtype, char *dst);
+
+#define list_panel_gfx 0x1c5700u /* ROM address of the packed layout */
+#define mod_panel_gfx 0x1c6056u /* ROM address of the packed layout */
+extern unsigned short n_a_offset[];
+extern char *txt_mission_debriefing[];
+extern char *txt_passcode[];
+extern char *txt_cancel[];
+extern char *txt_mods[];
+extern char *txt_equip[];
+extern char *txt_sell[];
+extern char *txt_purchase[];
+extern char *txt_select[];
+extern char *txt_automatic[];
+extern char *txt_heavy[];
+extern char *txt_assault[];
+extern char *txt_miscellaneous[];
+extern char *txt_mission_status[];
+extern char *txt_completed[];
+extern char *txt_abandoned[];
+extern char *txt_failed[];
+extern char *txt_agents_used[];
+extern char *txt_new_agents_gained[];
+extern char *txt_enemy_agents_killed[];
+extern char *txt_civilians_killed[];
+extern char *txt_enforcers_killed[];
+extern char *txt_guards_killed[];
+extern char *txt_people_persuaded[];
+extern char *txt_hit_accuracy[];
+extern char *txt_n_a[];
+extern char *txt_research_on[];
+extern char *txt_new_weaponry[];
+extern char *txt_to_research_dept[];
+extern char *txt_mission_statistics[];
+extern struct slot team_slots[][10];
+extern uint16_t screen_state;
+extern uint16_t screen_state_shown;
+extern short sel_agent;
+extern short sel_agent_ok;
+extern short slot_sel;
+extern unsigned char can_start;
+extern unsigned char focus_bar;
+extern unsigned char language;
+extern short weapon_research[];
+extern unsigned char civilian_kills;
+extern unsigned char enforcer_kills;
+extern unsigned char guard_kills;
+extern unsigned char weapon_avail[];
+extern struct research_state research;
+extern unsigned char research_id;
+extern short research_graph[][24];
+extern char a_latch;
+extern unsigned char strategy_sel;
