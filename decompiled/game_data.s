@@ -1,0 +1,917 @@
+	.include	"hw.inc"
+	.text
+; _agent_names
+	.ascii	"AFSHAR",0
+	.ascii	"ARNOLD",0
+	.ascii	"BAIRD",0
+	.ascii	"BALDWIN",0
+	.ascii	"BLACK",0
+	.ascii	"BOYD",0
+	.ascii	"BOYESEN",0
+	.ascii	"BRAZIER",0
+	.ascii	"BROWN",0
+	.ascii	"BUSH",0
+	.ascii	"CARR",0
+	.ascii	"CHRISMAS",0
+	.ascii	"CLINTON",0
+	.ascii	"COOPER",0
+	.ascii	"CORPES",0
+	.ascii	"COX",0
+	.ascii	"DAWSON",0
+	.ascii	"DONKIN",0
+	.ascii	"DISKETT",0
+	.ascii	"DUNNE",0
+	.ascii	"EDGAR",0
+	.ascii	"EVANS",0
+	.ascii	"FAIRLEY",0
+	.ascii	"FAWCETT",0
+	.ascii	"FLINT",0
+	.ascii	"FLOYD",0
+	.ascii	"GRIFFITHS",0
+	.ascii	"HARRIS",0
+	.ascii	"HASTINGS",0
+	.ascii	"HERBERT",0
+	.ascii	"HICKMAN",0
+	.ascii	"HICKS",0
+	.ascii	"HILL",0
+	.ascii	"JAMES",0
+	.ascii	"JEFFERY",0
+	.ascii	"JOESEPH",0
+	.ascii	"JOHNSON",0
+	.ascii	"JOHNSTON",0
+	.ascii	"JONES",0
+	.ascii	"LEWIS",0
+	.ascii	"LINDSELL",0
+	.ascii	"LOCKLEY",0
+	.ascii	"MARTIN",0
+	.ascii	"MCENTEE",0
+	.ascii	"MCLAUGHIN",0
+	.ascii	"MOLYNEUX",0
+	.ascii	"MUNRO",0
+	.ascii	"MORRIS",0
+	.ascii	"MUMFORD",0
+	.ascii	"NIXON",0
+	.ascii	"PARKER",0
+	.ascii	"PRATT",0
+	.ascii	"REID",0
+	.ascii	"RENNIE",0
+	.ascii	"RICE",0
+	.ascii	"RIPLEY",0
+	.ascii	"ROBERTSON",0
+	.ascii	"ROMANO",0
+	.ascii	"SEAT",0
+	.ascii	"SEN",0
+	.ascii	"SHAW",0
+	.ascii	"SIMMONS",0
+	.ascii	"SNELLING",0
+	.ascii	"TAYLOR",0
+	.ascii	"TROWERS",0
+	.ascii	"WEBLEY",0
+	.ascii	"WELLESLEY",0
+	.ascii	"WILD",0
+	.ascii	"WILLIS",0
+	.byte	0,0,0
+; _country_names
+	.ascii	"ALGERIA",0
+	.ascii	"ALGERIE",0
+	.ascii	"ALGERIEN",0
+	.ascii	"LIBYA",0
+	.ascii	"LIBYE",0
+	.ascii	"LIBYEN",0
+	.ascii	"MAURITANIA",0
+	.ascii	"MAURITANIE",0
+	.ascii	"MAURETANIEN",0
+	.ascii	"NIGERIA",0
+	.ascii	"NIGERIA",0
+	.ascii	"NIGERIA",0
+	.ascii	"IRAQ",0
+	.ascii	"IRAQ",0
+	.ascii	"IRAK",0
+	.ascii	"ARABIA",0
+	.ascii	"ARABIE",0
+	.ascii	"ARABIEN",0
+	.ascii	"SUDAN",0
+	.ascii	"SOUDAN",0
+	.ascii	"SUDAN",0
+	.ascii	"ZAIRE",0
+	.ascii	"ZAIRE",0
+	.ascii	"ZAIRE",0
+	.ascii	"KENYA",0
+	.ascii	"KENYA",0
+	.ascii	"KENIA",0
+	.ascii	"MOZAMBIQUE",0
+	.ascii	"MOZAMBIQUE",0
+	.ascii	"MOSAMBIK",0
+	.ascii	"SOUTH AFRICA",0
+	.ascii	"AFRIQUE DU SUD",0
+	.ascii	"S]DAFRIKA",0
+	.ascii	"WESTERN EUROPE",0
+	.ascii	"EUROPE DE L/OUEST",0
+	.ascii	"WESTEUROPA",0
+	.ascii	"SCANDINAVIA",0
+	.ascii	"SCANDINAVIE",0
+	.ascii	"SKANDINAVIEN",0
+	.ascii	"CENTRAL EUROPE",0
+	.ascii	"EUROPE CENTRALE",0
+	.ascii	"MITTELEUROPA",0
+	.ascii	"EASTERN EUROPE",0
+	.ascii	"EUROPE DE L/EST",0
+	.ascii	"OSTEUROPA",0
+	.ascii	"IRAN",0
+	.ascii	"IRAN",0
+	.ascii	"IRAN",0
+	.ascii	"INDIA",0
+	.ascii	"INDE",0
+	.ascii	"INDIEN",0
+	.ascii	"PACIFIC RIM",0
+	.ascii	"CEINTURE DU PACIFIQUE",0
+	.ascii	"PAZIFIKA",0
+	.ascii	"INDONESIA",0
+	.ascii	"INDONESIE",0
+	.ascii	"INDONESIEN",0
+	.ascii	"CHINA",0
+	.ascii	"CHINE",0
+	.ascii	"CHINA",0
+	.ascii	"FAR EAST",0
+	.ascii	"EXTREME-ORIENT",0
+	.ascii	"FERNER OSTEN",0
+	.ascii	"KAZAKHSTAN",0
+	.ascii	"KAZAKHSTAN",0
+	.ascii	"KASACHSTAN",0
+	.ascii	"SIBERIA",0
+	.ascii	"SIBERIE",0
+	.ascii	"SIBIRIEN",0
+	.ascii	"URALS",0
+	.ascii	"OURAL",0
+	.ascii	"URAL",0
+	.ascii	"MONGOLIA",0
+	.ascii	"MONGOLIE",0
+	.ascii	"MONGOLEI",0
+	.ascii	"GREENLAND",0
+	.ascii	"GROENLAND",0
+	.ascii	"GR\\NLAND",0
+	.ascii	"NORTHEAST TERRITORIES",0
+	.ascii	"TERRITOIRES DU NORD-EST",0
+	.ascii	"NORDOST- TERRITORIEN",0
+	.ascii	"YUKON",0
+	.ascii	"YUKON",0
+	.ascii	"YUKON",0
+	.ascii	"ALASKA",0
+	.ascii	"ALASKA",0
+	.ascii	"ALASKA",0
+	.ascii	"NORTHWEST TERRITORIES",0
+	.ascii	"TERRITOIRES DU NORD-OUEST",0
+	.ascii	"NORDWEST- TERRITORIEN",0
+	.ascii	"NEWFOUNDLAND",0
+	.ascii	"TERRE-NEUVE",0
+	.ascii	"NEUFUNDLAND",0
+	.ascii	"KAMCHATKA",0
+	.ascii	"KAMCHATKA",0
+	.ascii	"KAMTSCHATKA",0
+	.ascii	"WESTERN AUSTRALIA",0
+	.ascii	"AUSTRALIE OCCIDENTALE",0
+	.ascii	"WEST-AUSTRALIEN",0
+	.ascii	"NORTHERN TERRITORIES",0
+	.ascii	"TERRITOIRE DU NORD",0
+	.ascii	"NORD- TERRITORIEN",0
+	.ascii	"NEW SOUTH WALES",0
+	.ascii	"NOUVELLES GALLES DU SUD",0
+	.ascii	"NEU-S]D-WALES",0
+	.ascii	"COLOMBIA",0
+	.ascii	"COLOMBIE",0
+	.ascii	"KOLUMBIEN",0
+	.ascii	"PERU",0
+	.ascii	"PEROU",0
+	.ascii	"PERU",0
+	.ascii	"ARGENTINA",0
+	.ascii	"ARGENTINE",0
+	.ascii	"ARGENTINIEN",0
+	.ascii	"URUGUAY",0
+	.ascii	"URUGUAY",0
+	.ascii	"URUGUAY",0
+	.ascii	"PARAGUAY",0
+	.ascii	"PARAGUAY",0
+	.ascii	"PARAGUAY",0
+	.ascii	"BRAZIL",0
+	.ascii	"BRESIL",0
+	.ascii	"BRASILIEN",0
+	.ascii	"VENEZUALA",0
+	.ascii	"VENEZUELA",0
+	.ascii	"VENEZUELA",0
+	.ascii	"MEXICO",0
+	.ascii	"MEXIQUE",0
+	.ascii	"MEXIKO",0
+	.ascii	"SOUTHERN STATES",0
+	.ascii	"ETATS DU SUD",0
+	.ascii	"S]DSTAATEN",0
+	.ascii	"CALIFORNIA",0
+	.ascii	"CALIFORNIE",0
+	.ascii	"KALIFORNIEN",0
+	.ascii	"COLORADO",0
+	.ascii	"COLORADO",0
+	.ascii	"COLORADO",0
+	.ascii	"NEW ENGLAND",0
+	.ascii	"NOUVELLE ANGLETERRE",0
+	.ascii	"NEU-ENGLAND",0
+	.ascii	"MID WEST",0
+	.ascii	"MIDWEST",0
+	.ascii	"MITTELWESTEN",0
+	.ascii	"ROCKIES",0
+	.ascii	"MONTAGNES ROCHEUSES",0
+	.ascii	"ROCKY MOUNTAINS",0
+	.ascii	"ATLANTIC ACCELERATOR",0
+	.ascii	"ACCELERATEUR DE L/ATLANTIQUE",0
+	.ascii	"STATION ATLANTIS",0
+; _txt_cryo_stasis
+	.ascii	"CRYO STASIS",0
+	.ascii	"CHAMBRE CRYO",0
+	.ascii	"K]HLSCHLAF",0
+; _txt_take_weapon
+	.ascii	"TAKE WEAPON",0
+	.ascii	"PRENDRE ARME",0
+	.ascii	"WAFFE NEHMEN",0
+; _txt_destroy_car
+	.ascii	"DESTROY CAR",0
+	.ascii	"DETRUIRE VOITURE",0
+	.ascii	"AUTO VERNICHTEN",0
+; _txt_use_car
+	.ascii	"USE CAR",0
+	.ascii	"UTILISER VEHICULE",0
+	.ascii	"AUTO BENUTZEN",0
+; _txt_evacuate
+	.ascii	"EVACUATE",0
+	.ascii	"EVACUER",0
+	.ascii	"EVAKUIEREN",0
+; _txt_persuade
+	.ascii	"PERSUADE",0
+	.ascii	"PERSUADER",0
+	.ascii	"]BERREDEN",0
+; _txt_protect
+	.ascii	"PROTECT",0
+	.ascii	"PROTEGER",0
+	.ascii	"SCH]TZEN",0
+; _txt_assassinate
+	.ascii	"ASSASSINATE",0
+	.ascii	"ASSASSINER",0
+	.ascii	"AUSSCHALTEN",0
+; _txt_destroy_enforcers
+	.ascii	"DESTROY ENFORCERS",0
+	.ascii	"DETRUISEZ JUSTICIERS",0
+	.ascii	"ZERST\\RE DROHNEN",0
+; _txt_eliminate_agents
+	.ascii	"ELIMINATE AGENTS",0
+	.ascii	"ELIMINER AGENTS",0
+	.ascii	"AGENT BESEITIGEN",0
+; _txt_take_object
+	.ascii	"TAKE OBJECT",0
+	.ascii	"RECUPEREZ OBJET",0
+	.ascii	"NIMM GEGENSTAND",0
+; _txt_eliminate_guards
+	.ascii	"ELIMINATE GUARDS",0
+	.ascii	"ELIMINEZ LES GARDES",0
+	.ascii	"NIMM GEGENSTAND",0
+; _txt_eliminate_civilians
+	.ascii	"ELIMINATE CIVILIANS",0
+	.ascii	"ELIMINEZ LES CIVILS",0
+	.ascii	"ZERST\\RE ZIVILCYBORG",0
+; _txt_mission_complete
+	.ascii	"MISSION COMPLETE",0
+	.ascii	"MISSION TERMINEE",0
+	.ascii	"AUFTRAG ERLEDIGT",0
+; _txt_press_start
+	.ascii	"PRESS START",0
+	.ascii	"APPUI START",0
+	.ascii	"DR]CKE START",0
+; _txt_mission_failed
+	.ascii	"MISSION FAILED",0
+	.ascii	"MISSION ECHOUEE",0
+	.ascii	"DU HAST VERSAGT",0
+; _txt_paused
+	.ascii	"PAUSED",0
+	.ascii	"PAUSE",0
+	.ascii	"PAUSE",0
+; _txt_mission_brief
+	.ascii	"MISSION BRIEF",0
+	.ascii	"BRIEFING MISSION",0
+	.ascii	"EINWEISUNG",0
+	.ascii	"TEAM SELECTION",0
+	.ascii	"CHOIX DE L/EQUIPE",0
+	.ascii	"TEAM-AUSWAHL",0
+; _txt_research
+	.ascii	"RESEARCH",0
+	.ascii	"RECHERCHE",0
+	.ascii	"FORSCHUNG",0
+; _txt_mission_debriefing
+	.ascii	"MISSION DEBRIEFING",0
+	.ascii	"DEBRIEFING MISSION",0
+	.ascii	"AUSWERTUNG",0
+	.ascii	"EQUIP",0
+	.ascii	"EQUIPER",0
+	.ascii	"AUSR]STUNG",0
+; _txt_enter_passcode
+	.ascii	"ENTER PASSCODE",0
+	.ascii	"ENTREZ MOT DE PASSE",0
+	.ascii	"CODE EINGEBEN",0
+; _txt_passcode
+	.ascii	"PASSCODE: ",0
+	.ascii	"PASSE: ",0
+	.ascii	"PASSWORT: ",0
+; _txt_invalid_passcode
+	.ascii	"INVALID PASSCODE",0
+	.ascii	"MOT DE PASSE INVALIDE",0
+	.ascii	"UNG]LTIGER CODE",0
+	.ascii	"PRESS START ",0
+	.ascii	"APPUYEZ SUR START ",0
+	.ascii	"DR]CKE START ",0
+; _txt_start_game
+	.ascii	"START GAME",0
+	.ascii	"DEBUT DU JEU",0
+	.ascii	"SPIEL STARTEN",0
+; _txt_training_mode
+	.ascii	"TRAINING MODE",0
+	.ascii	"ENTRAINEMENT",0
+	.ascii	"TRAININGSMODUS",0
+; _txt_one_player
+	.ascii	"ONE PLAYER",0
+	.ascii	"1 JOUEUR",0
+	.ascii	"EIN SPIELER",0
+; _txt_two_players
+	.ascii	"TWO PLAYERS",0
+	.ascii	"2 JOUEURS",0
+	.ascii	"ZWEI SPIELER",0
+	.ascii	"ACCEPT",0
+	.ascii	"ACCEPTER",0
+	.ascii	"ANNEHMEN",0
+	.ascii	"MENU",0
+	.ascii	"MENU",0
+	.ascii	"MEN]",0
+; _txt_cancel
+	.ascii	"CANCEL",0
+	.ascii	"ANNULER",0
+	.ascii	"ABBRUCH",0
+; _txt_team
+	.ascii	"TEAM",0
+	.ascii	"EQUIPE",0
+	.ascii	"TEAM",0
+; _txt_mods
+	.ascii	"MODS",0
+	.ascii	"MODIFS",0
+	.ascii	"K\\RPER",0
+; _txt_equip
+	.ascii	"EQUIP",0
+	.ascii	"EQUIPER",0
+	.ascii	"AUSR]ST.",0
+; _txt_transfer
+	.ascii	"TRANSFER",0
+	.ascii	"TRANSFERT",0
+	.ascii	"TRANSFER",0
+; _txt_sell
+	.ascii	"SELL",0
+	.ascii	"VENDRE",0
+	.ascii	"VERKAUF",0
+; _txt_purchase
+	.ascii	"PURCHASE",0
+	.ascii	"ACHETER",0
+	.ascii	"KAUF",0
+; _txt_select
+	.ascii	"SELECT",0
+	.ascii	"CHOIX",0
+	.ascii	"AUSWAHL",0
+; _txt_deselect
+	.ascii	"DESELECT",0
+	.ascii	"DESELECTION",0
+	.ascii	"ABWAHL",0
+; _txt_replace
+	.ascii	"REPLACE",0
+	.ascii	"REMPLACER",0
+	.ascii	"ERSETZE",0
+	.ascii	"LOW",0
+	.ascii	"FAIBLE",0
+	.ascii	"NIEDRIG",0
+	.ascii	"MEDIUM",0
+	.ascii	"MOYEN",0
+	.ascii	"MITTEL",0
+	.ascii	"HIGH",0
+	.ascii	"ELEVE",0
+	.ascii	"HOCH",0
+; _txt_delete
+	.ascii	"DELETE",0
+	.ascii	"ANNULER",0
+	.ascii	"L\\SCHE",0
+; _txt_map
+	.ascii	"MAP",0
+	.ascii	"CARTE",0
+	.ascii	"KARTE",0
+	.ascii	"NAME",0
+	.ascii	"NOM",0
+	.ascii	"NAME",0
+; _txt_pop
+	.ascii	"POP",0
+	.ascii	"POP.",0
+	.ascii	"BEV.",0
+; _txt_stat
+	.ascii	"STAT",0
+	.ascii	"STAT",0
+	.ascii	"STAT",0
+; _txt_tax
+	.ascii	"TAX",0
+	.ascii	"TAXE",0
+	.ascii	"SATZ",0
+	.ascii	"OWN",0
+	.ascii	"PROP",0
+	.ascii	"EIG.",0
+	.ascii	"UNKNOWN",0
+	.ascii	"INCONNUE",0
+	.ascii	"UNBEKANNT",0
+; _txt_very_happy
+	.ascii	"VERY HAPPY",0
+	.ascii	"JOYEUSE",0
+	.ascii	"SEHR GL]CKLICH",0
+; _txt_happy
+	.ascii	"HAPPY",0
+	.ascii	"GAIE",0
+	.ascii	"GL]CKLICH",0
+; _txt_content
+	.ascii	"CONTENT",0
+	.ascii	"CONTENTE",0
+	.ascii	"ZUFRIEDEN",0
+; _txt_unhappy
+	.ascii	"UNHAPPY",0
+	.ascii	"MECONTENTE",0
+	.ascii	"UNGL]CKLICH",0
+; _txt_discontent
+	.ascii	"DISCONTENT",0
+	.ascii	"FURIEUSE",0
+	.ascii	"UNZUFRIEDEN",0
+; _txt_rebellious
+	.ascii	"REBELLIOUS",0
+	.ascii	"REBELLE",0
+	.ascii	"REBELLISCH",0
+; _txt_empty
+	.ascii	"EMPTY",0
+	.ascii	"VIDE",0
+	.ascii	"LEER",0
+; _txt_cost
+	.ascii	"COST",0
+	.ascii	"PRIX",0
+	.ascii	"KOSTEN",0
+; _txt_ammo
+	.ascii	"AMMO",0
+	.ascii	"MUN.",0
+	.ascii	"MUN.",0
+; _txt_range
+	.ascii	"RANGE",0
+	.ascii	"PORTEE",0
+	.ascii	"REICHW",0
+; _txt_shot
+	.ascii	"SHOT",0
+	.ascii	"COUPS",0
+	.ascii	"SCHUSS",0
+	.ascii	"RELOAD",0
+	.ascii	"CHARG.",0
+	.ascii	"NACHL.",0
+; _txt_automatic
+	.ascii	"AUTOMATIC",0
+	.ascii	"AUTOMATIQUE",0
+	.ascii	"AUTOMATIK",0
+; _txt_heavy
+	.ascii	"HEAVY",0
+	.ascii	"ARME LOURDE",0
+	.ascii	"SCHWERE WAFFEN",0
+; _txt_assault
+	.ascii	"ASSAULT",0
+	.ascii	"ARME D/ASSAUT",0
+	.ascii	"STURMWAFFEN",0
+; _txt_miscellaneous
+	.ascii	"MISCELLANEOUS",0
+	.ascii	"DIVERS",0
+	.ascii	"VERSCHIEDENES",0
+	.ascii	"AREA",0
+	.ascii	"ZONE",0
+	.ascii	"BEREICH",0
+; _txt_funding
+	.ascii	"FUNDING",0
+	.ascii	"BUDGET",0
+	.ascii	"GELD",0
+	.ascii	"MIN FUNDING",0
+	.ascii	"BUDGET MINI",0
+	.ascii	"GELD MIN.",0
+	.ascii	"MAX FUNDING",0
+	.ascii	"BUDGET MAXI",0
+	.ascii	"GELD MAX.",0
+; _txt_funding_up
+	.ascii	"FUNDING UP",0
+	.ascii	"AUGMENTER BUDGET",0
+	.ascii	"MEHR GELD",0
+; _txt_funding_down
+	.ascii	"FUNDING DOWN",0
+	.ascii	"REDUIRE BUDGET",0
+	.ascii	"WENIGER GELD",0
+; _txt_researching
+	.ascii	"RESEARCHING",0
+	.ascii	"RECHERCHE",0
+	.ascii	"FORSCHUNG",0
+	.ascii	"LOGGING OUT",0
+	.ascii	"FIN DU JEU",0
+	.ascii	"VERLASSE SPIEL",0
+	.ascii	"LOADING MULTIPLAYER",0
+	.ascii	"CHARG.MULTIJOUEURS",0
+	.ascii	"LADE MEHRSPIELER",0
+	.ascii	"LOADING GAME",0
+	.ascii	"CHARGEMENT PARTIE",0
+	.ascii	"LADE SPIEL",0
+; _txt_mission_status
+	.ascii	"MISSION STATUS:",0
+	.ascii	"MISSION:",0
+	.ascii	"AUFTRAGSSTATUS:",0
+; _txt_completed
+	.ascii	"COMPLETED",0
+	.ascii	"TERMINEE",0
+	.ascii	"ERLEDIGT",0
+; _txt_abandoned
+	.ascii	"ABANDONED",0
+	.ascii	"ABANDON",0
+	.ascii	"ABBRUCH",0
+; _txt_failed
+	.ascii	"FAILED",0
+	.ascii	"ECHOUEE",0
+	.ascii	"GESCHEITERT",0
+; _txt_agents_used
+	.ascii	"AGENTS USED:",0
+	.ascii	"AGENTS UTILISES:",0
+	.ascii	"AGENTEN BENUTZT:",0
+; _txt_new_agents_gained
+	.ascii	"NEW AGENTS GAINED:",0
+	.ascii	"AGENTS RECUPERES:",0
+	.ascii	"NEUE AGENTEN ANGEWORBEN:",0
+	.ascii	"TIME IN MISSION:",0
+	.ascii	"DUREE DE LA MISSION:",0
+	.ascii	"ZEIT AUS AUFTRAGS:",0
+	.ascii	"HOURS",0
+	.ascii	"HEURES",0
+	.ascii	"STUNDEN",0
+	.ascii	"DAYS",0
+	.ascii	"JOURS",0
+	.ascii	"TAGE",0
+	.ascii	"VALUE OF DAMAGE:",0
+	.ascii	"DEGATS SUBIS:",0
+	.ascii	"ENTSTANDENER SCHADEN:",0
+; _txt_enemy_agents_killed
+	.ascii	"ENEMY AGENTS KILLED:",0
+	.ascii	"AGENTS ENNEMIS TUES:",0
+	.ascii	"GEGN. AGENTEN ZERST\\RT:",0
+	.ascii	"CRIMINALS KILLED:",0
+	.ascii	"CRIMINELS TUES:",0
+	.ascii	"VERBRECHER VERLUSTE:",0
+; _txt_civilians_killed
+	.ascii	"CIVILIANS KILLED:",0
+	.ascii	"CIVILS TUES:",0
+	.ascii	"ZIVILE VERLUSTE:",0
+; _txt_enforcers_killed
+	.ascii	"ENFORCERS KILLED:",0
+	.ascii	"JUSTICIERS TUES:",0
+	.ascii	"DROHNEN VERLUSTE:",0
+; _txt_guards_killed
+	.ascii	"GUARDS KILLED:",0
+	.ascii	"GARDES TUES:",0
+	.ascii	"WACH VERLUSTE:",0
+; _txt_people_persuaded
+	.ascii	"PEOPLE PERSUADED:",0
+	.ascii	"PERSONNES CONVAINCUES:",0
+	.ascii	"PERSONEN ]BERREDET:",0
+; _txt_hit_accuracy
+	.ascii	"HIT ACCURACY:",0
+	.ascii	"PRECISION DE TIR:",0
+	.ascii	"TREFFERQUOTE:",0
+; _txt_n_a
+	.ascii	"N^A",0
+	.ascii	"N^A",0
+	.ascii	"N^A",0
+; _txt_research_on
+	.ascii	"RESEARCH ON",0
+	.ascii	"RECHERCHE SUR",0
+	.ascii	"FORSCHUNG ERFOLGREICH",0
+; _txt_new_weaponry
+	.ascii	"NEW WEAPONRY HAS BEEN SUBMITTED",0
+	.ascii	"UNE NOUVELLE ARME A ETE SOUMISE",0
+	.ascii	"NEUE WAFFEN WURDEN IN DER",0
+; _txt_to_research_dept
+	.ascii	"TO THE RESEARCH DEPARTMENT",0
+	.ascii	"AU DEPARTEMENT DE LA RECHERCHE",0
+	.ascii	"FORSCHUNGSABTEILUNG ENTWICKELT",0
+; _txt_mission_statistics
+	.ascii	"MISSION STATISTICS",0
+	.ascii	"STATISTIQUES MISSION",0
+	.ascii	"STATISTIK DES AUFTRAGS",0
+; _mod_descriptions
+	.ascii	"REPLACEMENT METAL LEGS. SERVO ASSISTED HYDRAULICS ALLOW QUICKER MOVEMENT.",0
+	.ascii	"JAMBES DE REMPLACEMENT METALLIQUES. LE SYSTEME HYDRAULIQUE PERMET UNE PLUS GRANDE RAPIDITE.",0
+	.ascii	"ERSATZBEINE AUS METALL, ERM\\GLICHEN DANK EINER SERVOHYDRAULIK SCHNELLERE BEWEGUNG.",0
+	.ascii	"PLASTEEL LEGS. LIGHTER AND TOUGHER THAN METAL LEGS. ENHANCED HYDRAULIC SYSTEM AND BALANCE CONTROL.",0
+	.ascii	"JAMBES EN PLASTEEL. PLUS LEGERES ET PLUS SOLIDES. SYSTEME HYDRAULIQUE ET CONTROLE DE L/EQUILIBRE.",0
+	.ascii	"BEINE AUS PLAST-STAHL, LEICHTER UND STABILER ALS METALLBEINE. VERBESSERTE HYDRAULIK UND BALANCE",0
+	.ascii	"CYBERMESH LEGS. PLASTEEL CORE WITH SYNTHETIC MUSCLE FIBRE. SUPERB RESPONSE AND BALANCE COUPLED WITH HIGH SPEED.",0
+	.ascii	"JAMBES CYBERMESH. NOYAU EN PLASTEEL ET MUSCULES SYNTHETIQUES. TRES RAPIDE ET EXCELLENT EQUILIBRE.",0
+	.ascii	"KYBERNETISCHE BEINE, AUS PLAST-STAHL, SYNTHETISCHES MUSKELGEWEBE, EXZELLENTE LAUF-EIGEN-SCHAFTEN, GUT AUSBALANCIERT, SEHR SCHNELL.",0
+	.ascii	"REPLACEMENT METAL ARMS. SERVO ASSISTED HYDRAULICS ALLOW THE CARRYING OF HEAVIER ITEMS.",0
+	.ascii	"BRAS DE REMPLACEMENT METALLIQUES. SYSTEME HYDRAULIQUE SERVO-ASSISTE PERMETTANT LE TRANSPORT D/OBJETS PLUS LOURDS.",0
+	.ascii	"METALLARME MIT SERVOHYDRAULIK, ERLAUBEN DAS TRAGEN VON SCHWEREREN LASTEN.",0
+	.ascii	"PLASTEEL ARMS. LIGHTER AND TOUGHER THAN METAL ARMS. ENHANCED HYDRAULIC SYSTEM AND PRESSURE CONTROL.",0
+	.ascii	"EN PLASTEEL. PLUS LEGERS ET PLUS SOLIDES. SYSTEME HYDRAULIQUE ET CONTROLE DE PRESSION.",0
+	.ascii	"ARME AUS PLAST-STAHL, LEICHTER UND STABILER ALS METALLARME. VERBESSERTES HYDRAULIKSYSTEM UND GENAUERE DRUCKKONTROLLE.",0
+	.ascii	"CYBERMESH ARMS. PLASTEEL CORE WITH SYNTHETIC MUSCLE FIBRE. EXCELLENT TACTILE CONTROL AND WEIGHT LOADING.",0
+	.ascii	"BRAS CYBERMESH. NOYAU DE PLASTEEL ET FIBRES MUSCULAIRES SYNTHETIQUES. EXCELLENT CONTROLE TACTILE ET GROSSE CHARGE UTILE.",0
+	.ascii	"KYBERNETISCHE ARME, KERN AUS PLAST-STAHL, SYNTHETISCHES MUSKELGEWEBE. EXTREM PR[ZISE KONTROLLE, SEHR KR[FTIG.",0
+	.ascii	"METAL CHEST CAGE. ALL INTERNAL ORGANS ARE SHIELDED BY HEAVY METAL CASING.",0
+	.ascii	"POITRINE METALLIQUE. TOUS LES ORGANES INTERNES SONT PROTEGES PAR UN EPAIS BLINDAGE METALLIQUE.",0
+	.ascii	"BRUSTKORB AUS METALL. ALLE INNEREN ORGANE SIND DURCH STARKE METALLPLATTEN GESCH]TZT.",0
+	.ascii	"PLASTEEL CHEST CAGE. LIGHTER AND TOUGHER THAN THE METAL VERSION WITH BETTER MOBILITY.",0
+	.ascii	"PLASTEEL. PLUS LEGERE ET SOLIDE QUE LA VERSION METAL. LES ORGANES SONT PROTEGES PAR UN CHAMP DE FORCE.",0
+	.ascii	"BRUSTKORB AUS PLAST-STAHL, LEICHTER UND STABILER ALS DIE SIMPLE STAHLVERSION BEI BESSERER BEWEGLICHKEIT.",0
+	.ascii	"CYBERMESH CHEST CAGE WITH POWER SHIELDING. ALL INTERNAL ORGANS ARE SHIELDED BY A LOW POWER FIELD GENERATOR.",0
+	.ascii	"POITRINE CYBERMESH AVEC BOUCLIERS. LES ORGANES INTERNES SONT PROTEGES PAR UN FAIBLE CHAMP DE FORCE.",0
+	.ascii	"KYBERNETISCHER BRUSTKORB MIT KRAFTFELD, ALLE ORGANE WERDEN DURCH EINEN SCHWACHSTROM- FELDGENERATOR ABGESCHIRMT.",0
+	.ascii	"HEART STIMULATOR. MONITORS AND MAINTAINS THE HEART RATE OF THE INDIVIDUAL.",0
+	.ascii	"STIMULATEUR CARDIAQUE. SURVEILLE ET MAINTIENT LE RYTHME CARDIAQUE DE L/INDIVIDU.",0
+	.ascii	"HERZSTIMULATOR ZUR GENAUEN ]BERWACHUNG UND ANREGUNG EINES REGELM[SSIGEN HERZSCHLAGS.",0
+	.ascii	"HEART ACCELERATOR AND MONITOR. HEART RATE IS ALMOST DOUBLED ALLOWING THE QUICKER DISTRIBUTION OF HORMONES.",0
+	.ascii	"ACCELERATEUR ET MONITEUR CARDIAQUE. LE RYTHME EST DOUBLE, ACCELERANT AINSI LA DIFFUSION DES HORMONES.",0
+	.ascii	"CARDIOQUICK- BESCHLEUNIGER, VERDOPPELT DIE SCHLAGFREQUENZ DES HERZENS, SCHNELLERE VERTEILUNG VON HORMONEN.",0
+	.ascii	"CYBERNETIC HEART. POWERFUL PUMP WITH IN BUILT SYSTEM ANALYSIS AND OVERIDE FACILITIES. TRIPLES OUTPUT OF A STANDARD HUMAN HEART.",0
+	.ascii	"COEUR CYBERNETIQUE. SYSTEME D/ANALYSE INTEGRE ET ACCELERATEUR. TROIS FOIS PLUS EFFICACE QU/UN COEUR HUMAIN.",0
+	.ascii	"KYBERNETISCHES ERSATZHERZ, MIT INTEGRIERTEM ANALYSESYSTEM UND ]BERLAST-NOTSCHALTUNG. ENTSPRICHT DER LEISTUNG VON DREI NORMALEN HERZEN.",0
+	.ascii	"VISION ENHANCER WITH LIMITED ZOOM FACILITY. ALLOWS NEAR PERFECT SIGHT EVEN AT NIGHT.",0
+	.ascii	"OPTIMISEUR DE VISION AVEC FONCTIONS LIMITEES DE ZOOM. PERMET DE VOIR PRESQUE PARFAITEMENT, MEME LA NUIT.",0
+	.ascii	"NACHTSICHT-VERST[RKER MIT BEGRENZTEM ZOOM F]R FAST PERFEKTE SICHT SELBST BEI DUNKELHEIT.",0
+	.ascii	"ENHANCED MODEL OF THE V1 INCORPORATING A TARGET AQUISITION FACILITY AND RANGE FINDER.",0
+	.ascii	"MODELE V1 AMELIORE MUNI D/UN SYSTEME D/ACQUISITION DE CIBLE ET D/UN DETECTEUR DE PORTEE.",0
+	.ascii	"VERBESSERTE AUSGABE DES MODELL I MIT ZIELERFASSUNG UND AUTOMATIK- DISTANZMESSER.",0
+	.ascii	"LATEST NEUROCYBERNETIC IMPLANTS. GIVES PERFECT NIGHT VISION WITH THE AID OF TARGETERS RANGE FINDERS AND THREAT IDENTIFIER.",0
+	.ascii	"IMPLANTS NEURO CYBERNETIQUES. EXCELLENTE VISION DE NUIT, SYS. DE VISEE, DETECTEURS DE PORTEE ET ALERTES RADAR.",0
+	.ascii	"NEUROOPTIK-IMPLANTATE F]R VOLLKOMMENE NACHTSICHT, MIT ZIELERFASSUNG, DISTANZMESSER UND AUTOMATIK-FEINDERKENNUNG.",0
+	.ascii	"NEURAL ENHANCER THAT SPEEDS UP BRAIN STEM RESPONSE TIME.",0
+	.ascii	"OPTIMISEUR NEUROLOGIQUE. ACCELERE LE TEMPS DE REPONSE DU PEDONCULE CEREBRAL.",0
+	.ascii	"MONO-NEURAL-VERST[RKER F]R VERBESSERTE ANSPRECHZEITEN DES HIRNSTAMMS.",0
+	.ascii	"NEURO CNS DEVICE THAT INTERCEPTS MOST LOW LEVEL FUNCTIONS LEAVING THE BRAIN FREE TO DEAL WITH HIGH END DESICIONS.",0
+	.ascii	"APPAREIL NEURO LOGIQUE CNS, CONTROLANT LES FONCTIONS COURANTES POUR DECHARGER LE CERVEAU DE CES OCCUPATIONS.",0
+	.ascii	"NEUROPILOT, ]BERNIMMT DIE MEISTEN EINFACHEN HIRNFUNKTIONEN, ENTLASTET SO DEN TR[GER UND MACHT DEN KOPF FREI F]R WICHTIGE ENTSCHEIDUNGEN.",0
+	.ascii	"CEREBRAL MULTIPLIER. CONNECTED TO A COMPUNET GIVING ACCESS TO A MASS OF TACTICAL INFO. ADAPTED FROM THE MILITARY VERSION.",0
+	.ascii	"MULTIPLICATEUR CEREBRAL BRANCHE SUR UN RESEAU D/INFOS TACTIQUES. DERIVE DU MODELE MILITAIRE.",0
+	.ascii	"ZEREBRALER BOOSTER IN ZIVILVERSION. BIETET PER STANDLEITUNG ZUGRIFF AUF EIN NETZWERK MIT UNMENGEN AN TAKTISCHEN INFORMATIONEN.",0
+; _mod_names
+	.ascii	"LEGS V1",0
+	.ascii	"JAMBES V1",0
+	.ascii	"BEINE V1",0
+	.ascii	"LEGS V2",0
+	.ascii	"JAMBES V2",0
+	.ascii	"BEINE V2",0
+	.ascii	"LEGS V3",0
+	.ascii	"JAMBES V3",0
+	.ascii	"BEINE V3",0
+	.ascii	"ARMS V1",0
+	.ascii	"BRAS V1",0
+	.ascii	"ARME V1",0
+	.ascii	"ARMS V2",0
+	.ascii	"BRAS V2",0
+	.ascii	"ARME V2",0
+	.ascii	"ARMS V3",0
+	.ascii	"BRAS V3",0
+	.ascii	"ARME V3",0
+	.ascii	"CHEST V1",0
+	.ascii	"POITRINE V1",0
+	.ascii	"BRUSTKORB V1",0
+	.ascii	"CHEST V2",0
+	.ascii	"POITRINE V2",0
+	.ascii	"BRUSTKORB V2",0
+	.ascii	"CHEST V3",0
+	.ascii	"POITRINE V3",0
+	.ascii	"BRUSTKORB V3",0
+	.ascii	"HEART V1",0
+	.ascii	"COEUR V1",0
+	.ascii	"HERZ V1",0
+	.ascii	"HEART V2",0
+	.ascii	"COEUR V2",0
+	.ascii	"HERZ V2",0
+	.ascii	"HEART V3",0
+	.ascii	"COEUR V3",0
+	.ascii	"HERZ V3",0
+	.ascii	"EYES V1",0
+	.ascii	"YEUX V1",0
+	.ascii	"AUGEN V1",0
+	.ascii	"EYES V2",0
+	.ascii	"YEUX V2",0
+	.ascii	"AUGEN V2",0
+	.ascii	"EYES V3",0
+	.ascii	"YEUX V3",0
+	.ascii	"AUGEN V3",0
+	.ascii	"BRAIN V1",0
+	.ascii	"CERVEAU V1",0
+	.ascii	"HIRN V1",0
+	.ascii	"BRAIN V2",0
+	.ascii	"CERVEAU V2",0
+	.ascii	"HIRN V2",0
+	.ascii	"BRAIN V3",0
+	.ascii	"CERVEAU V3",0
+	.ascii	"HIRN V3",0
+; _weapon_names
+	.ascii	"PERSUADERTRON",0
+	.ascii	"PERSUADOTRON",0
+	.ascii	"]BERZEUGSTRAHL",0
+	.ascii	"PISTOL",0
+	.ascii	"PISTOLET",0
+	.ascii	"PISTOLE",0
+	.ascii	"GAUSS GUN",0
+	.ascii	"PISTOLET GAUSS",0
+	.ascii	"GAUSSWERFER",0
+	.ascii	"SHOTGUN",0
+	.ascii	"FUSIL",0
+	.ascii	"SCHROTGEWEHR",0
+	.ascii	"UZI",0
+	.ascii	"UZI",0
+	.ascii	"MP",0
+	.ascii	"MINI-GUN",0
+	.ascii	"P.M",0
+	.ascii	"MINIATURGEWEHR",0
+	.ascii	"LASER",0
+	.ascii	"LASER",0
+	.ascii	"LASER",0
+	.ascii	"FLAMER",0
+	.ascii	"LANCE-FLAMMES",0
+	.ascii	"FLAMMENWERFER",0
+	.ascii	"LONG RANGE",0
+	.ascii	"LONGUE PORTEE",0
+	.ascii	"FERNWAFFE",0
+	.ascii	"SCANNER",0
+	.ascii	"SCANNER",0
+	.ascii	"ABTASTER",0
+	.ascii	"MEDIKIT",0
+	.ascii	"MEDIKIT",0
+	.ascii	"MEDIPACK",0
+	.ascii	"TIME BOMB",0
+	.ascii	"BOMBE A RETRD.",0
+	.ascii	"ZEITBOMBE",0
+	.ascii	"ACCESS CARD",0
+	.ascii	"CARTE D/ACCES",0
+	.ascii	"ZUGANGSKARTE",0
+	.ascii	"ACCESS CARD1",0
+	.ascii	".",0
+	.ascii	"ZUGANGSKARTE",0
+	.ascii	"ACCESS CARD2",0
+	.ascii	".",0
+	.ascii	"ZUGANGSKARTE",0
+	.ascii	"AUTO MAPPER",0
+	.ascii	"CARTOGRAPHE",0
+	.ascii	"AUTOMATIKKARTE",0
+	.ascii	"ENERGY SHIELD",0
+	.ascii	"BOUCLIER",0
+	.ascii	"ENERGIESCHILD",0
+	.ascii	"SHIELD1.",0
+	.ascii	".",0
+	.ascii	".",0
+	.ascii	"SHIELD2.",0
+	.ascii	".",0
+	.ascii	".",0
+	.byte	0,0,0
+	.ascii	"LOCATION: NEW-HESSEN, DATELINE: 1:85 NC <NEW CALENDAR>",0
+	.ascii	"VILLE: NEW-HESSEN EUROPE, DATE: 1:85 NC",0
+	.ascii	"STADT: NEU-HESSEN, DATELINE: 1:85 NC",0
+	.ascii	"SUBJECT LOCATED FOR RECRUITMENT",0
+	.ascii	"SUJET POTENTIEL LOCALISE",0
+	.ascii	"M\\GLICHES OBJEKT LOKALISIERT",0
+	.ascii	"ACQUIRE SUBJECT",0
+	.ascii	"ACQUERIR SUJET",0
+	.ascii	"OBJEKT ANWERBEN",0
+	.ascii	"RETURN TO HEADQUARTERS",0
+	.ascii	"RETOUR AU QUARTIER GENERAL",0
+	.ascii	"R]CKKEHR ZUM HAUPTQUARTIER",0
+	.ascii	"PREPARE SUBJECT FOR BIO GENETIC ENGINEERING",0
+	.ascii	"PREPAREZ LE SUJET POUR LES MODIFICATIONS BIOGENETIQUES",0
+	.ascii	"OBJEKT ZUR BIOGENETISCHEN UMWANDLUNG VORBEREITEN",0
+	.ascii	"LEONARDO DEVICE ACTIVATED",0
+	.ascii	"LEONARDO ACTIVE",0
+	.ascii	"LEONARDO-GER[T AKTIVIERT",0
+	.ascii	"GENERATING REPLACEMENT LIMB",0
+	.ascii	"PREPARATION DU MEMBRE DE REMPLACEMENT",0
+	.ascii	"ERSATZ-K\\RPERTEIL WIRD ERZEUGT",0
+	.ascii	"APPLY POLYMORPHIC RUBBER COATING",0
+	.ascii	"APPLIQUEZ UNE COUCHE DE CAOUTCHOUC POLYMORPHIQUE",0
+	.ascii	"POLYMORPHEN GUMMI-]BERZUG AUFTRAGEN",0
+	.ascii	"SYSTEM CHECK",0
+	.ascii	"TESTS DU SYSTEME",0
+	.ascii	"SYSTEMTEST",0
+	.ascii	"OPERATION COMPLETE",0
+	.ascii	"OPERATION TERMINEE",0
+	.ascii	"OPERATION ABGESCHLOSSEN",0
+	.ascii	"PREPARE FOR MISSION",0
+	.ascii	"PREPAREZ-VOUS POUR LA MISSION",0
+	.ascii	"BEREITMACHEN ZUM EINSATZ",0
+	.ascii	"BEGIN MISSION",0
+	.ascii	"DEBUT DE LA MISSION",0
+	.ascii	"EINSATZ BEGINNT",0
+; _txt_info_complete
+	.ascii	"MISSION COMPLETE",0
+	.ascii	"MISSION ACCOMPLIE",0
+	.ascii	"AUFTRAG ERF]LLT",0
+; _txt_info_failed
+	.ascii	"MISSION FAILED",0
+	.ascii	"MISSION ECHOUEE",0
+	.ascii	"AUFTRAG GESCHEITERT",0
+; _txt_new_empire
+	.ascii	"A NEW EMPIRE IS BORN",0
+	.ascii	"UN EMPIRE EST NE",0
+	.ascii	"EIN NEUES IMPERIUM",0
+; _hud_texts
+	.ascii	"FAILURE COMPLETE",0
+	.ascii	"ECHEC TOTAL",0
+	.ascii	"V\\LLIG VERSAGT",0
+	.ascii	"GROUP ON",0
+	.ascii	"GROUPE ACTIF",0
+	.ascii	"GRUPPE AN",0
+	.ascii	"GROUP OFF",0
+	.ascii	"GROUPE OFF",0
+	.ascii	"GRUPPE AUS",0
+	.ascii	"PANIC",0
+	.ascii	"PANIQUE",0
+	.ascii	"PANIK",0
+	.ascii	"GUARD",0
+	.ascii	"GARDER",0
+	.ascii	"WACHE",0
+	.ascii	"SLEEP",0
+	.ascii	"DORMIR",0
+	.ascii	"SCHLAF",0
+	.ascii	"RESET API",0
+	.ascii	"RESET API",0
+	.ascii	"API AUF STANDARD",0
+	.ascii	"PICKUP WEAPON",0
+	.ascii	"PRENDRE ARME",0
+	.ascii	"WAFFE NEHMEN",0
+	.ascii	"DROP WEAPON",0
+	.ascii	"POSER ARME",0
+	.ascii	"WAFFE WEGLEGEN",0
+	.ascii	"A_START GROUP MODE ON^OFF",0
+	.ascii	"A_START MODE GROUPE ON^OFF",0
+	.ascii	"A_START GRUPPENMODUS AN^AUS",0
+	.ascii	"c d ADJUST API",0
+	.ascii	"c d AJUSTER API",0
+	.ascii	"c d REGELT API-WERT",0
+	.ascii	"A_C GUARD",0
+	.ascii	"A_C GARDER",0
+	.ascii	"A_C WACHE",0
+	.ascii	"A_B PANIC",0
+	.ascii	"A_B PANIQUE",0
+	.ascii	"A_B PANIK",0
+	.ascii	"B_C SLEEP ^ RESET API",0
+	.ascii	"B_C DORMIR ^ RESET API",0
+	.ascii	"B_C SCHLAF ^ API AUF STANDARD",0
+	.ascii	"a b SELECT AGENT",0
+	.ascii	"a b CHOISIR AGENT",0
+	.ascii	"a b W[HLT AGENTEN AUS",0
+	.ascii	"c d SELECT WEAPON",0
+	.ascii	"c d CHOISIR ARME",0
+	.ascii	"c d W[HLT WAFFE",0
+	.ascii	"B_START DROP WEAPON",0
+	.ascii	"B_START POSER ARME",0
+	.ascii	"B_START WAFFE WEGLEGEN",0
+	.ascii	"ENTER VEHICLE",0
+	.ascii	"MONTER DANS VEHICULE",0
+	.ascii	"INS FAHRZEUG EINSTEIGEN",0
+	.ascii	"EXIT VEHICLE",0
+	.ascii	"SORTIR DU VEHICULE",0
+	.ascii	"FAHRZEUG VERLASSEN",0
+	.ascii	"SELF DESTRUCT",0
+	.ascii	"AUTODESTRUCTION",0
+	.ascii	"SELBSTZERST\\RUNG",0
+	.ascii	"FOLLOW SCANNER PULSE TO TARGET",0
+	.ascii	"SUIVEZ SCANNER POUR LA CIBLE ",0
+	.ascii	"FOLGE ABTASTER-SIGNAL ZUM ZIEL",0
+	.ascii	"A_abcd SELECT^ADJUST API",0
+	.ascii	"A_abcd CHOIX^AJUSTER API",0
+	.ascii	"A_abcd W[HLT^REGELT API-WERT",0
+	.ascii	"B_abcd SELECT AGENT^WEAPON",0
+	.ascii	"B_abcd CHOIX AGENT^ARME",0
+	.ascii	"B_abcd W[HLT AGENTEN^WAFFE",0
+	.ascii	"C FIRE WEAPON",0
+	.ascii	"C TIR DE L'ARME",0
+	.ascii	"C FEUERT WAFFE",0
+	.ascii	"A_START GROUP MODE ON^OFF",0
+	.ascii	"A_START MODE GROUPE ON^OFF",0
+	.ascii	"A_START GRUPPENMODUS AN^AUS",0
+	.ascii	"A_START EXIT VEHICLE",0
+	.ascii	"A_START SORTIR DU VEHICULE",0
+	.ascii	"A_START FAHRZEUG VERLASSEN",0
+	.ascii	"B_START DROP WEAPON",0
+	.ascii	"B_START POSER ARME",0
+	.ascii	"B_START WAFFE WEGLEGEN",0
+	.ascii	"A_B PANIC MODE",0
+	.ascii	"A_B MODE PANIQUE",0
+	.ascii	"A_B PANIK-MODUS",0
+	.ascii	"A_C GUARD MODE",0
+	.ascii	"A_C MODE GARDE",0
+	.ascii	"A_C WACH-MODUS",0
+	.ascii	"B_C SLEEP MODE ^ RESET API",0
+	.ascii	"B_C MODE SOMMEIL ^ RESET API",0
+	.ascii	"B_C SCHLAF-MODUS^API STANDARD",0
+	.ascii	"A_B_C SELF DESTRUCT",0
+	.ascii	"A_B_C AUTODESTRUCTION",0
+	.ascii	"A_B_C SELBSTZERST\\RUNG",0
+	.byte	0

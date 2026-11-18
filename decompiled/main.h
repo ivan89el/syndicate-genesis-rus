@@ -1,0 +1,19 @@
+extern long ParseHex();
+extern void GameFlow();
+extern void OffsetRecords();
+extern void OffsetRecordsMark();
+
+extern char keep_screen;
+extern short ram_A86A;
+extern char ram_A9D0;
+extern char ram_AC48;
+extern char ram_AD5C;
+extern char ram_AEA0;
+extern char ram_AEB4;
+extern long ram_B2F2;
+extern char ram_B342;
+extern char debug_capture;
+extern char ram_B3B6;
+extern long ram_B5CC;
+extern char ram_B5E0;
+extern char debug_own_all;

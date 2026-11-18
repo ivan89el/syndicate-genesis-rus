@@ -1,0 +1,46 @@
+#include "syn.h"
+
+extern int PrintPrompt();
+extern int DrawAgentPanels();
+extern int DrawAgentMods();
+extern void DrawAgentWeapons();
+extern int PrintHeading();
+extern int PrintModNames();
+extern int DrawWeaponSlots();
+extern int DrawAgentRoster();
+extern int ToggleSquadMember();
+extern int DrawAgentPortrait();
+extern int RefillAmmo();
+extern int PrintCash();
+extern short NthResearched();
+extern int PrintShopInfo();
+extern int ListMods();
+extern int ListWeapons();
+extern int ListCarriedWeapons();
+extern int BuyMod();
+extern int BuyWeapon();
+extern unsigned char CountSquadWeapons();
+extern unsigned char CountAgentWeapons();
+extern unsigned char InSquad();
+extern unsigned char FreeAgentName();
+
+extern unsigned char weapon_uses_ammo[];
+extern unsigned short ammo_cost[];
+extern unsigned short max_ammo[];
+extern char *agent_names[];
+extern char *txt_empty[];
+extern char *txt_cost[3];
+extern char *txt_ammo[3];
+extern char *txt_range[3];
+extern char *txt_shot[3];
+extern char *mod_descriptions[][3];
+extern char *mod_names[][3];
+extern char *weapon_names[][3];
+extern unsigned long funds;
+extern short list_count;
+extern unsigned char focus_list;
+extern short body_shown;
+extern short body_wanted;
+extern unsigned char squad_size;
+extern unsigned char squad[];
+extern short text_y;
