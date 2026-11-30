@@ -34,7 +34,7 @@ short Intro(void)
     IntroPalette(next_cue->palette);
     FadeIn();
     PlayMusic(0);
-    abort_flag = 0x7f;
+    a_latch = abort_flag = 0x7f;
     frame_ticks = 0;
     do {
         NopSaveRestore();
@@ -72,9 +72,10 @@ short Intro(void)
             UploadPlane(0);
         }
         FrameEnd();
+        LatchPadState();
         if (pad_dir == -1)
             pad_lock = 0;
-    } while (abort_flag != 0xff);
+    } while (abort_flag != 0xff && a_latch >= 0);
     if (status < 0) {
         t = ((char *)&cur_screen)[0] + ((char *)&cur_screen)[1];
         for (wait = 0; wait < 64; wait++)

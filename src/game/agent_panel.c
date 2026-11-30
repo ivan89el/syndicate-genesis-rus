@@ -20,6 +20,12 @@ static uint16_t level_tile(short level)
     return ROM16(0x2B784 + level * 2 - 2);
 }
 
+/* Port: sprites from the menu tiles (ROM 0x1C07D0 at tile 2) */
+static void from_menu_tiles(void)
+{
+    sprite_source(host_sheet(0x1C07D0), 2);
+}
+
 /* DrawSelAgentFrame (00B1DC): on alternate ticks, the frame of the selected agent's panel (9 columns of 3
    cells, tiles from 0x56 with the agent as palette) into the plane at VRAM 0xEB00 + the panel's x. */
 void DrawSelAgentFrame(void)
@@ -31,12 +37,11 @@ void DrawSelAgentFrame(void)
         return;
     cmd = 0x6B000003 + ((uint32_t)(panel_x(sel_agent) >> 2) << 16);
     t = (uint16_t)((((uint16_t)sel_agent >> 3) | ((uint16_t)sel_agent << 13)) + 0x56);
-    vdp_ctrl_w16(0x8F80);
     for (i = 0; i < 9; i++, cmd += 0x20000) {
-        vdp_ctrl_w32(cmd);
-        vdp_data_w16(t++);
-        vdp_data_w16(t++);
-        vdp_data_w16(t++);
+        /* words 0x80 bytes apart: down a column */
+        vram_w16(cmd_addr(cmd), t++);
+        vram_w16((uint16_t)(cmd_addr(cmd) + 0x80), t++);
+        vram_w16((uint16_t)(cmd_addr(cmd) + 0x100), t++);
     }
 }
 
@@ -51,7 +56,9 @@ static void mod_cell(short agent, short level, short x, short row, uint16_t tile
 /* mod_sprite (00B282): a mod icon sprite at x + the agent's panel x, y + 0xB0. */
 static void mod_sprite(short agent, short level, uint32_t piece, short x, short y, uint16_t tile)
 {
+    from_menu_tiles();
     queue_sprite(piece, (short)(panel_x(agent) + x), (short)(y + 0xB0), (uint16_t)(tile + level_tile(level)));
+    sprite_source(-1, 0);
 }
 
 /* ClearAgentPanel (00B2AE): the empty-panel sprites of an agent. */
@@ -63,6 +70,7 @@ void ClearAgentPanel(short agent)
     s.y = 0xB4;
     s.attr = 0x71;
     s.piece = 0x6C0;
+    from_menu_tiles();
     spr_q(&s);
     s.x -= 0x20;
     s.attr = 0x77;
@@ -73,6 +81,7 @@ void ClearAgentPanel(short agent)
         s.piece -= 4;
         spr_hw(&s);
     }
+    sprite_source(-1, 0);
 }
 
 void DrawBrainMod(short agent, short level)
@@ -119,7 +128,9 @@ void DrawPanelWeapon(short agent, short slot, short type)
         p[40] = (uint16_t)(t + 0x807A);
         return;
     }
+    from_menu_tiles();
     queue_sprite(0x69C, (short)(panel_x(agent) + (slot & 3) * 8 + 8), 0xBD, (uint16_t)(t + 0x7B));
+    sprite_source(-1, 0);
 }
 
 /* UploadBodyGfx (00B3D4): when body_wanted changed, unpack the body figure tiles (ROM 0x1DC81C male,
@@ -140,12 +151,20 @@ static uint32_t body_gfx(void)
     return body_shown > 0 ? 0x1DDD6C : 0x1DC81C;
 }
 
+/* Port: sprites from the body figure shown (at panel_attr, as UploadBodyGfx unpacks it) */
+static void from_body(void)
+{
+    uint32_t a = body_gfx();
+    sprite_source(host_sheet(a + (int16_t)ROM16(a)), panel_attr & 0x7FF);
+}
+
 /* ClearModDisplay (00B414): the bare body figure as sprites at 0xCA, 0xB0. */
 void ClearModDisplay(void)
 {
     struct spr s;
     uint32_t a = body_gfx();
     s.piece = a + (int16_t)ROM16(a + 2);
+    from_body();
     for (;;) {
         s.x = (int16_t)(0xCA + spr_word(&s));
         if (s.x < 0)
@@ -154,6 +173,7 @@ void ClearModDisplay(void)
         s.attr = panel_attr;
         spr_hw(&s);
     }
+    sprite_source(-1, 0);
 }
 
 static void show_mod(short level, uint16_t tile, short x, short y)
@@ -161,7 +181,9 @@ static void show_mod(short level, uint16_t tile, short x, short y)
     tile = (uint16_t)(tile + level * 4);
     if (level == 3)
         tile -= 0x2000;
+    sprite_source(host_sheet(0x1DC5EC), 0x692); /* the panel extras, at 0x692 */
     queue_sprite(0x6B0, x, y, tile);
+    sprite_source(-1, 0);
 }
 
 /* ShowBrainMod (00B43E) / ShowEyesMod / ShowHeartMod: the mod sprite on the figure (level 3 on palette
@@ -191,6 +213,7 @@ static void show_body_mod(short part, short level)
     a += (int16_t)ROM16(a + part + 2);
     ofs = (uint16_t)((uint16_t)(level - 1) * ROM16(a));
     s.piece = a + 2;
+    from_body();
     for (;;) {
         s.x = (int16_t)(0xCA + spr_word(&s));
         if (s.x < 0)
@@ -201,6 +224,7 @@ static void show_body_mod(short part, short level)
             s.attr -= 0x2000;
         spr_hw(&s);
     }
+    sprite_source(-1, 0);
 }
 
 void ShowChestMod(short level)
@@ -249,9 +273,15 @@ static void portrait_part(short part, short fem, const uint16_t attrs[2])
     do {
         s.y += spr_word(&s);
         s.attr = t;
+        /* port: the parts (ROM 0x1DEF60 + (0x1DEF60) at 0x770) or the male or female set (at 0x790) */
+        if (((t + bus_read16(s.piece + 2)) & 0x7FF) < 0x790)
+            sprite_source(host_sheet(a + (int16_t)ROM16(a)), 0x770);
+        else
+            sprite_source(host_sheet(a + (int16_t)ROM16(a + 2 + (portrait_shown ? 2 : 0))), 0x790);
         spr_hw(&s);
         s.x += spr_word(&s);
     } while (s.x >= 0);
+    sprite_source(-1, 0);
 }
 
 /* DrawPortrait (00B548): build the face from parts chosen by the mod bits once the right set is loaded.
@@ -293,10 +323,9 @@ static const int16_t slot_y[8] = {0x7D, 0x7D, 0x7D, 0x7D, 0x8E, 0x8E, 0x8E, 0x8E
 void DrawWeaponSlot(short slot, short type)
 {
     short t = type;
-    if (type <= 0) {
-        queue_sprite(0x6C0, slot_x[slot & 7], slot_y[slot & 7], 0x664);
+    if (type <= 0) /* the original's empty icon (piece 0x6C0, tile 0x664): no tiles are loaded there */
         return;
-    }
+    from_menu_tiles();
     if (t == 0x11)
         t = 0xC;
     else if (t == 0x14)
@@ -304,6 +333,7 @@ void DrawWeaponSlot(short slot, short type)
     else if ((uint16_t)t > 0xA)
         t--;
     queue_sprite(0x6C0, slot_x[slot & 7], slot_y[slot & 7], (uint16_t)(t * 6 + 0x7E));
+    sprite_source(-1, 0);
 }
 
 /* DrawWeaponIcon (00B6C8): once that icon is uploaded, map the 8 x 5 cells of the large weapon picture
@@ -341,13 +371,17 @@ void DrawButtonIcon(short n)
     uint16_t t = a == 1 ? 0x2026 : 0x202F;
     if (n < 0)
         t = 0x2002;
+    from_menu_tiles();
     queue_sprite(0x6C4, x, 0x91, t);
+    sprite_source(-1, 0);
 }
 
 /* PassDrawCursor (00B7A4): the cursor sprite at cell x, y. */
 void PassDrawCursor(short x, short y)
 {
+    from_menu_tiles();
     queue_sprite(0x6C4, (short)(x * 8 - 6), (short)(y * 8 - 9), 0xE002);
+    sprite_source(-1, 0);
 }
 
 /* ScrollText (00B7C0): scroll plane A up a line every 2 frames, printing the next text line centred every

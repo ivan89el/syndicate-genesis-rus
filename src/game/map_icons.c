@@ -24,13 +24,54 @@ static const uint8_t blank_glyph[32] = {
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 };
 
+/* Port: sprites from the menu tiles (ROM 0x1C07D0 at tile 2) */
+static void from_menu_tiles(void)
+{
+    sprite_source(host_sheet(0x1C07D0), 2);
+}
+
+/* Port: the menu button, drawn like the strategy icons (a 24 x 24 sprite, colours of palette line 1): three
+   bars in a dull frame, or the raised frame when selected; a sprite sheet of its own for each. Frame rows
+   6-22, columns 1-18, ' ' = inside. */
+static void menu_button(int16_t x, int16_t y, int selected)
+{
+    static const char frames[2][17][19] = {
+        {"9aaaaaaaaaaaaaaaab", "accccccccccccccccbc", "ac              ac", "ac              ac", "ac              ac",
+         "ac              ac", "ac              ac", "ac              ac", "ac              ac", "ac              ac",
+         "ac              ac", "ac              ac", "ac              ac", "ac              ac", "ac              ac",
+         "abaaaaaaaaaaaaaa9c", "bccccccccccccccccc"},
+        {"578888888888888889", "7a9999999999999999", "89              89", "89              89", "89              89",
+         "89              89", "89              89", "89              89", "89              89", "89              89",
+         "89              89", "89              89", "89              89", "89              89", "89              79",
+         "898888888888888759", "99999999999999999a"},
+    };
+    static int sheets[2] = {-1, -1};
+    static const int16_t cells[18] = {0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2, 2, 0, 2, 1, 2, 2}; /* down the columns */
+    if (sheets[selected] < 0) {
+        uint8_t image[24 * 24] = {0};
+        int r, c;
+        for (r = 0; r < 17; r++)
+            for (c = 0; c < 18; c++) {
+                int ch = frames[selected][r][c], ir = r - 2, ic = c - 2;
+                if (ch == ' ')
+                    ch = ir < 11 && (ir & 3) && (ir & 3) != 3 && ic >= 2 && ic < 12 ? '9' : 'b';
+                image[(r + 6) * 24 + c + 1] = (uint8_t)(ch <= '9' ? ch - '0' : ch - 'a' + 10);
+            }
+        sheets[selected] = gfx_sheet(image, 24, 24, cells, 9);
+    }
+    sprite_source(sheets[selected], 0);
+    queue_sprite_hw(0x6C4, x, y, 0x2000);
+    sprite_source(-1, 0);
+}
+
 /* MissionSelectIcons (00B868): the strategy menu's 7 icons: which screens can be chosen (not the current
    one; 7 needs a squad, 2 and 7 an available mission), up/down moves strategy_sel, and the column frame,
    the current screen's icon (piece 0x6C4), the selected icon's highlight (overlay glyphs from ROM 0x2B65C)
-   and the unavailable icons blanked. */
+   and the unavailable icons blanked. Port: selection 8 is the save/load menu button in the title bar above
+   the icons, after 7. */
 void MissionSelectIcons(void)
 {
-    uint16_t avail = 0xFE;
+    uint16_t avail = 0x1FE;
     char ok;
     int16_t x = 0x84, y = 0x9B;
     int i;
@@ -58,7 +99,7 @@ void MissionSelectIcons(void)
         uint8_t s = strategy_sel;
         pad_lock = 0xFF;
         do
-            s = (uint8_t)((s + step) & 7);
+            s = (uint8_t)((s + step + 9) % 9);
         while (!(avail & (1u << s)));
         strategy_sel = s;
     }
@@ -68,9 +109,13 @@ void MissionSelectIcons(void)
         line(0x19, 0xAD, 2, 0xAD);
         line(2, 0x1E, 2, 0xAD);
     }
+    menu_button(x, 0x7F, strategy_sel == 8 && !menu_focus);
     for (i = 1; i <= 7; i++, y += 0x14) {
-        if (i == cur_screen)
+        if (i == cur_screen) {
+            from_menu_tiles();
             queue_sprite_hw(0x6C4, x, y, (uint16_t)(0x2002 + 9 * i));
+            sprite_source(-1, 0);
+        }
         else if (i == strategy_sel) {
             if (!menu_focus) {
                 uint32_t g = 0x2B65C;
@@ -103,6 +148,7 @@ void DrawIconFrame(short x, short y, short w, short h)
         short n = (short)(h + 1), k;
         s.attr = 0xA04E;
         s.piece = 0x6A8;
+        from_menu_tiles();
         s.x = (int16_t)(x + 0x80);
         s.y = (int16_t)(y + 0x80);
         if (n & 0x1F) {
@@ -125,6 +171,7 @@ void DrawIconFrame(short x, short y, short w, short h)
             s.x -= w;
             s.y += 0x20;
         }
+        sprite_source(-1, 0);
     }
     line((short)(x + 1), y, (short)(x + w - 1), y);
     line((short)(x + 1), (short)(y + h), (short)(x + w - 1), (short)(y + h));
@@ -137,6 +184,7 @@ void InitMapDisplay(void)
 {
     extern short grid[];
     uint32_t a;
+    uint16_t first;
     int i;
 
     init_screen(0);
@@ -144,8 +192,9 @@ void InitMapDisplay(void)
         pal_src[i] = 0x1C1F8C + i * 0x20;
     unpack_tiles_at(0x1C07D0, 2);
     vram_alloc(0x54);
-    unpack_tiles_map(0x1C200C, 0x1C3F18, tile_buf2, 0);
+    first = unpack_tiles_map(0x1C200C, 0x1C3F18, tile_buf2, 0);
     set_band_palettes();
+    gfx_layer_picture(LAYER_B, 0, host_picture(0x1C3F18), first); /* port: the plane's picture */
     load_font(0x13);
     a = 0x1C456C + (int16_t)ROM16(0x1C456C + 0x62);
     screen_tile_base = vram_alloc((uint16_t)((ROM16(a - 2) >> 3) + ROM16(a + 6)));
@@ -157,33 +206,21 @@ void InitMapDisplay(void)
 /* QueueSprite (00BBCA): the map cursor (piece 0x6B0, tile 0x8052). */
 void QueueSprite(short x, short y)
 {
+    from_menu_tiles();
     queue_sprite(0x6B0, x, y, 0x8052);
+    sprite_source(-1, 0);
 }
 
-/* territory_icon (00BC46): icon n in colour c (0 or less: none): when its colour changed, expand its 1-bit
-   tiles (ROM 0x1C456C) into VRAM in that colour; then its sprites at offset dx, dy. */
+/* territory_icon (00BC46): icon n in colour c (0 or less: none): its sprites at offset dx, dy. The original
+   expanded its 1-bit tiles (ROM 0x1C456C) into VRAM in that colour when the colour changed; the port draws
+   them from the 1-bit sprite sheet in colour c. */
 static void territory_icon(uint16_t n, int8_t c, int16_t dx, int16_t dy)
 {
     uint32_t a = 0x1C456C + (int16_t)ROM16(0x1C456C + n * 2);
     struct spr s;
     if (c <= 0)
         return;
-    if (map_icon_state[n] != (uint8_t)c) {
-        uint32_t bits = 0x1C456C + (int16_t)ROM16(0x1C456C + 0x64);
-        uint16_t first = ROM16(a + 6), rows = ROM16(a - 2), r;
-        map_icon_state[n] = (uint8_t)c;
-        bits += (uint32_t)first * 8;
-        vdp_ctrl_w16(0x8F02);
-        vdp_ctrl_w32(vdp_vram_write((uint16_t)((first + screen_tile_base) << 5)));
-        for (r = 0; r < rows; r++) {
-            uint8_t b = ROM8(bits + r);
-            uint32_t v = 0;
-            int k;
-            for (k = 0; k < 8; k++, b <<= 1)
-                v = v << 4 | ((b & 0x80) ? (uint8_t)c : 0);
-            vdp_data_w32(v);
-        }
-    }
+    map_icon_state[n] = (uint8_t)c;
     s.piece = a;
     s.x = (int16_t)(spr_word(&s) + dx - 1);
     s.y = (int16_t)(spr_word(&s) + dy);
@@ -192,6 +229,7 @@ static void territory_icon(uint16_t n, int8_t c, int16_t dx, int16_t dy)
     s.x += 3;
     s.y += 1;
     s.attr = screen_tile_base;
+    sprite_source(host_sheet_ink(0x1C4892, c), screen_tile_base);
     spr_q(&s);
     s.x += spr_word(&s);
     while (s.x >= 0) {
@@ -200,6 +238,7 @@ static void territory_icon(uint16_t n, int8_t c, int16_t dx, int16_t dy)
         spr_hw(&s);
         s.x += spr_word(&s);
     }
+    sprite_source(-1, 0);
 }
 
 /* UploadMapIcons (00BBDC): every territory's icon in its colour from terr_colors (a negative colour is

@@ -1,14 +1,12 @@
 /* Mission HUD, from panel.s and the start of hit.s: the 4 agent panels, the scanner and the message
-   line. The scanner is a 32 x 24 pixel 4-bit bitmap (4 columns of tiles, 24 rows of 4 bytes each, left
-   pixel in the high nibble), DMA'd to VRAM 0xBA80. */
+   line. */
 #include <string.h>
 #include "render.h"
 #include "draw.h"
 
 extern char objects[];
 extern short grid[];
-extern uint8_t scanner_buf[0x180];
-extern int16_t scanner_x, scanner_y, scanner_dx, scanner_dy;
+extern int16_t scanner_x, scanner_y;
 extern uint16_t last_weapon[4];
 extern char two_players;
 extern unsigned char group_mode, pad2_group_mode;
@@ -36,19 +34,20 @@ static void panel_tail(void)
     vbl_refresh |= 0x80;
 }
 
-/* panel_bar (0080A8): a 16-step bar at VDP command cmd: `steps` words of pattern, the rest colour 15. */
+/* panel_bar (0080A8): a 16-step bar at VDP command cmd (words 4 bytes apart): `steps` words of pattern,
+   the rest colour 15. */
 static void panel_bar(uint32_t cmd, int16_t steps, uint16_t pattern)
 {
     int16_t rest = 16 - steps;
+    uint16_t a = cmd_addr(cmd);
     if (rest < 0) {
         steps = 16;
         rest = 0;
     }
-    vdp_ctrl_w32(cmd);
-    for (; rest > 0; rest--)
-        vdp_data_w16(0xFFFF);
-    for (; steps > 0; steps--)
-        vdp_data_w16(pattern);
+    for (; rest > 0; rest--, a += 4)
+        vram_w16(a, 0xFFFF);
+    for (; steps > 0; steps--, a += 4)
+        vram_w16(a, pattern);
 }
 
 /* panel_drug_bar (0080CA): the bar of a drug (16 columns spanning lag and level in the two colours of
@@ -62,7 +61,6 @@ static void panel_drug_bar(uint32_t cmd, const struct drug *d, uint32_t colours)
     int16_t n1, n2;
     int i;
 
-    vdp_ctrl_w32(cmd);
     for (i = 0; i < 16; i++)
         buf[i] = 0xFFFF;
     if (a < b) {
@@ -91,7 +89,22 @@ static void panel_drug_bar(uint32_t cmd, const struct drug *d, uint32_t colours)
         *p++ = (uint16_t)colours;
     buf[base] = 0x1111;
     for (i = 0; i < 16; i++)
-        vdp_data_w16(buf[i]);
+        vram_w16((uint16_t)(cmd_addr(cmd) + i * 4), buf[i]);
+}
+
+/* A long at addr (words 2 bytes apart). */
+static void frame_long(uint16_t addr, uint32_t v)
+{
+    vram_w16(addr, (uint16_t)(v >> 16));
+    vram_w16((uint16_t)(addr + 2), (uint16_t)v);
+}
+
+/* A long written with words 4 bytes apart; *addr moves on. */
+static void dot(uint16_t *addr, uint32_t v)
+{
+    vram_w16(*addr, (uint16_t)(v >> 16));
+    vram_w16((uint16_t)(*addr + 4), (uint16_t)v);
+    *addr += 8;
 }
 
 /* panel_arrow (008054): selection arrow (piece 0x6B0) above the panel of the agent picked with pad's
@@ -112,8 +125,11 @@ static void panel_arrow(const uint8_t *pad, const struct team_record *rec)
     n = (uint8_t)(n * 2);
     x += arrow_x[(n >> 1) & 3];
     /* tests the word at pad + 0x12 (the B and C latches), not the agent */
-    if (!(pad[0x12] & 0x80))
+    if (!(pad[0x12] & 0x80)) {
+        sprite_source(host_sheet(0x2BC22), 0x428); /* the people's sprite sheet */
         queue_sprite(0x6B0, x, 0xA7, 0x95BC);
+        sprite_source(-1, 0);
+    }
 }
 
 /* RefreshAgentPanel (007C9E): redraw one of the 4 agent panels per call (panel_phase), each part only when
@@ -129,7 +145,7 @@ void RefreshAgentPanel(void)
     uint32_t ofs = (uint32_t)(uint16_t)(0x360 * phase), d7 = ofs << 16;  /* 0x1B0 times the doubled phase */
     uint32_t tab = 0x2ABE8, d6;
     int16_t port, hp, steps = 0;
-    uint16_t w, icon = 0;
+    uint16_t w, icon = 0, dots;
     int i;
 
     panel_phase = phase;
@@ -157,21 +173,18 @@ void RefreshAgentPanel(void)
         d6 = ROM32(tab) + d7;
         if ((uint16_t)port >= 0x120)
             pat = ROM32(0x2AC0C + phase * 4);
-        vdp_ctrl_w32(d6);
+        /* the frame: a long at d6, then 7 times 0x54 and 0xC bytes on */
         c = (uint16_t)(d6 >> 16);
-        vdp_data_w32(pat);
+        frame_long(cmd_addr(d6), pat);
         for (i = 0; i < 7; i++) {
             c += 0x54;
-            vdp_ctrl_w16(c);
-            vdp_data_w32(pat);
+            frame_long(cmd_addr((uint32_t)c << 16 | (d6 & 0xFFFF)), pat);
             c += 0xC;
-            vdp_ctrl_w16(c);
-            vdp_data_w32(pat);
+            frame_long(cmd_addr((uint32_t)c << 16 | (d6 & 0xFFFF)), pat);
         }
         panel_tail();
     }
     tab += 4;
-    vdp_ctrl_w16(0x8F04);
 
     hp = a->hp < 0 ? 0 : a->hp;
     d6 = ROM32(tab);
@@ -230,7 +243,7 @@ void RefreshAgentPanel(void)
         dma_queue_add(src, cmd, 0x20);
         dma_queue_add(src + 0x60, cmd + 0x60, 0x20);
         dma_queue_add(src + 0xC0, cmd + 0xC0, 0x20);
-        vdp_ctrl_w32(ROM32(tab) + d7);
+        dots = cmd_addr(ROM32(tab) + d7);
         if (a->hp >= 0) {
             uint32_t mine = 0x33333333, other = 0x66666666;
             if ((int16_t)w < 0) {
@@ -239,7 +252,7 @@ void RefreshAgentPanel(void)
                 other = 0xCCCCCCCC;
             }
             for (id = a->items; id;) {
-                vdp_data_w32(id == w ? mine : other);
+                dot(&dots, id == w ? mine : other);
                 id = ((struct item *)(objects + id))->next_item;
                 if (!id)
                     break;
@@ -251,7 +264,7 @@ void RefreshAgentPanel(void)
                 left = 7;
         }
         for (; left >= 0; left--)
-            vdp_data_w32(0xFFFFFFFF);
+            dot(&dots, 0xFFFFFFFF);
     }
     tab += 4;
 
@@ -262,13 +275,12 @@ void RefreshAgentPanel(void)
         panel_bar(d6 + d7, steps, 0x2222);
     }
     panel_tail();
-    vdp_ctrl_w16(0x8F04);
     if (a->hp < 0) {
         int j;
         for (i = 0; i < 3; i++, tab += 4) {
-            vdp_ctrl_w32(ROM32(tab) + d7);
+            uint16_t b = cmd_addr(ROM32(tab) + d7);
             for (j = 0; j < 8; j++)
-                vdp_data_w32(0xFFFFFFFF);
+                dot(&b, 0xFFFFFFFF);
         }
     } else {
         panel_drug_bar(ROM32(tab) + d7, &a->ipa[0], 0xCCCC2222);
@@ -286,14 +298,11 @@ void RefreshAgentPanel(void)
         panel_arrow(&pad_new, &team_rec[0]);
 }
 
-/* scanner_shape_colours (00866A): colour pairs by tile shape; the second table (0x2A on) for the right
-   pixel. */
-static const uint8_t shape_colours[84] = {
+/* scanner_shape_colours (00866A): colour by tile shape (high nibble). */
+static const uint8_t shape_colours[42] = {
     0xff, 0x4f, 0x4f, 0x4f, 0x4f, 0x4f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x6f, 0x6f, 0x6f, 0x6f, 0x6f, 0x6f,
     0x8f, 0x8f, 0x8f, 0x8f, 0x8f, 0x6f, 0x6f, 0x6f, 0x6f, 0xff, 0xff, 0xff, 0xff, 0x4f, 0x4f, 0x4f, 0x4f,
-    0xff, 0xff, 0xff, 0xff, 0x3f, 0x3f, 0x3f, 0x3f, 0xff, 0xf4, 0xf4, 0xf4, 0xf4, 0xf4, 0xf3, 0xf3, 0xf3,
-    0xf3, 0xf3, 0xf6, 0xf6, 0xf6, 0xf6, 0xf6, 0xf6, 0xf8, 0xf8, 0xf8, 0xf8, 0xf8, 0xf6, 0xf6, 0xf6, 0xf6,
-    0xff, 0xff, 0xff, 0xff, 0xf4, 0xf4, 0xf4, 0xf4, 0xff, 0xff, 0xff, 0xff, 0xf3, 0xf3, 0xf3, 0xf3,
+    0xff, 0xff, 0xff, 0xff, 0x3f, 0x3f, 0x3f, 0x3f,
 };
 
 /* Dot priority by faction - 4 (scanner_dot_prio): enemy agent, player agent, enforcers, guards,
@@ -351,122 +360,91 @@ static const uint8_t dot_colours[20] = {
     0x11, 0x00, 0x11, 0x00, 0x33, 0x00, 0xdd, 0x00, 0x44, 0x00, 0x66, 0x00, 0x22, 0x00, 0xcc, 0x00, 0xee, 0x00, 0x11, 0x00,
 };
 
-/* UpdateScanner (008164): the scanner around map tile x, y in two calls: first the map shapes, then the
-   objects as dots, the cross lines and the pointer to objective_pos; then queue its DMA. */
+/* The scanner: one pixel a map tile over the whole picture's view (top left tile scan_x, scan_y), colour
+   indices for gfx_scanner. */
+static uint8_t scan[96 * 96];
+static int16_t scan_x, scan_y, scan_w, scan_h;
+
+static void scan_dot(int16_t x, int16_t y, uint8_t c)
+{
+    if ((uint16_t)x < (uint16_t)scan_w && (uint16_t)y < (uint16_t)scan_h)
+        scan[y * scan_w + x] = c;
+}
+
+/* A line from x, y by dx, dy, stepped as line_bitmap does. */
+static void scan_line(int16_t x, int16_t y, int16_t dx, int16_t dy, uint8_t c)
+{
+    int16_t sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1, adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+    int16_t n = adx >= ady ? adx : ady, e = n >> 1;
+    for (; n >= 0; n--) {
+        scan_dot(x, y, c);
+        if (adx >= ady) {
+            x += sx;
+            if (e < ady) {
+                e += adx - ady;
+                y += sy;
+            } else
+                e -= ady;
+        } else {
+            y += sy;
+            if (e < adx) {
+                e += ady - adx;
+                x += sx;
+            } else
+                e -= adx;
+        }
+    }
+}
+
+/* UpdateScanner (008164): the scanner over the view, with focus agent at map tile x, y, in two calls: first
+   the map shapes, then the objects as dots, the cross lines through the agent and the pointer to
+   objective_pos; then hand it to the renderer. */
 void UpdateScanner(short x, short y)
 {
-    uint8_t *buf = scanner_buf;
+    int16_t r, c;
     if (!scanner_busy) {
-        int16_t c = x, r = y, dx = 0, dy = 0, row;
-        uint32_t tm = tile_map;
-        uint8_t *p = buf;
-
         scanner_x = x;
         scanner_y = y;
-        c -= 16;
-        r -= 12;
-        if ((uint16_t)c > 0x40) {
-            if (c > 0x40) {
-                dx = (int16_t)(0x40 - c);
-                c = 0x40;
-            } else {
-                dx = (int16_t)-c;
-                c = 0;
-            }
-        }
-        if ((uint16_t)r > 0x48) {
-            if (r > 0x48) {
-                dy = (int16_t)(0x48 - r);
-                r = 0x48;
-            } else {
-                dy = (int16_t)-r;
-                r = 0;
-            }
-        }
-        scanner_dx = dx;
-        scanner_dy = dy;
+        scan_x = (int16_t)(((int16_t)map_scroll_x - view_ex) >> 4);
+        scan_y = (int16_t)(((int16_t)map_scroll_y - view_above) >> 3);
+        scan_w = (int16_t)((320 + 2 * view_ex) / 16 + 1);
+        scan_h = (int16_t)((176 + view_above + view_below) / 8 + 1);
+        if (scan_w > 96)
+            scan_w = 96;
+        if (scan_h > 96)
+            scan_h = 96;
         scanner_busy = 0xFF;
-        ram_be_region(A68(scanner_buf), A68(scanner_buf) + sizeof scanner_buf);
-        r = (int16_t)(r * 2);
-        for (row = 0; row < 24; row++, r += 2, p += 4) {
-            int k;
-            if ((uint16_t)r >= 0xC0) {
-                for (k = 0; k < 4; k++)
-                    memset(p + k * 0x60, 0xFF, 4);
-                continue;
+        for (r = 0; r < scan_h; r++)
+            for (c = 0; c < scan_w; c++) {
+                uint16_t tx = (uint16_t)(scan_x + c), ty = (uint16_t)(scan_y + r);
+                scan[r * scan_w + c] = tx < 0x60 && ty < 0x60 ? shape_colours[TILE_AT(ty, tx)] >> 4 : 15;
             }
-            {
-                uint32_t line = tm + (int16_t)ROM16(tm + (uint16_t)r);
-                for (k = 0; k < 16; k++) {
-                    uint8_t *b = p + (k >> 2) * 0x60 + (k & 3);
-                    if ((uint16_t)c < 0x60)
-                        *b = shape_colours[ROM8(line + (uint16_t)c)];
-                    else
-                        *b = 0xFF;
-                    c++;
-                    if ((uint16_t)c < 0x60)
-                        *b &= shape_colours[0x2A + ROM8(line + (uint16_t)c)];
-                    c++;
-                }
-                c -= 32;
-            }
-        }
     } else {
-        int16_t c = (int16_t)(scanner_x - 15 + scanner_dx), r = (int16_t)(scanner_y - 11 + scanner_dy);
         uint16_t focus = (uint16_t)((char *)focus_obj - objects);
-        uint8_t *a6 = buf, *a5;
-        uint16_t *g = (uint16_t *)grid + (int16_t)(r * 96) + c;
-        int row, pair;
+        int16_t ax = (int16_t)(scanner_x - scan_x), ay = (int16_t)(scanner_y - scan_y);
 
-        for (row = 0; row < 22; row++) {
-            if ((uint16_t)r >= 0x60) {
-                r++;
-                g += 96;
-                a6 += 4;
-                continue;
-            }
-            a5 = a6 + 1;
-            for (pair = 14; pair >= 0; pair--) {
+        for (r = 1; r < scan_h; r++)
+            for (c = 1; c < scan_w; c++) {
+                uint16_t tx = (uint16_t)(scan_x + c), ty = (uint16_t)(scan_y + r), id;
                 int pr;
-                pr = (uint16_t)c < 0x60 && *g ? cell_prio(*g, focus) : -1;
+                if (tx >= 0x60 || ty >= 0x60 || !(id = (uint16_t)grid[ty * 96 + tx]))
+                    continue;
+                pr = cell_prio(id, focus);
                 if (pr > 8) {
-                    uint8_t v = dot_colours[pr - 8 + ((anim_ticks & 0x10) ? 2 : 0) - 4];
-                    a6[0] = v;
-                    a6[4] = v;
+                    uint8_t v = dot_colours[pr - 8 + ((anim_ticks & 0x10) ? 2 : 0) - 4] & 0x0F;
+                    scan_dot(c - 1, r - 1, v);
+                    scan_dot(c, r - 1, v);
+                    scan_dot(c - 1, r, v);
+                    scan_dot(c, r, v);
                 } else if (pr == 8)
-                    a6[4] = (uint8_t)((a6[4] & 0xF0) | 1);
+                    scan_dot(c, r, 1);
                 else if (pr == 4)
-                    a6[4] = (uint8_t)((a6[4] & 0xF0) | 2);
-                g++;
-                c++;
-                pr = (uint16_t)c < 0x60 && *g ? cell_prio(*g, focus) : -1;
-                if (pr > 8) {
-                    int i = pr - 8 + ((anim_ticks & 0x10) ? 2 : 0) - 4;
-                    uint8_t lo = dot_colours[i] & 0x0F, hi = dot_colours[i] & 0xF0;
-                    a6[0] = (uint8_t)((a6[0] & 0xF0) | lo);
-                    a6[4] = (uint8_t)((a6[4] & 0xF0) | lo);
-                    a5[0] = (uint8_t)((a5[0] & 0x0F) | hi);
-                    a5[4] = (uint8_t)((a5[4] & 0x0F) | hi);
-                } else if (pr == 8)
-                    a5[4] = (uint8_t)((a5[4] & 0x0F) | 0x10);
-                else if (pr == 4)
-                    a5[4] = (uint8_t)((a5[4] & 0x0F) | 0x20);
-                a6 = a5;
-                a5++;
-                if (!(pair & 3))
-                    a5 += 0x5C;
-                g++;
-                c++;
+                    scan_dot(c, r, 2);
             }
-            c -= 30;
-            r++;
-            g += 96 - 30;
-            a6 = a5 - 0x17C;
-        }
 
         /* scanner_overlay (0084C8): the cross lines, the pointer to objective_pos, rings for hud_near */
-        line_bitmap((short)(16 - scanner_dx), 0, 0, 24, buf, 0x00C0000C);
-        line_bitmap(0, (short)(12 - scanner_dy), 32, 0, buf, 0x00C0000C);
+        scan_line(ax, 0, 0, scan_h, 12);
+        scan_line(0, ay, scan_w, 0, 12);
         if (hud_pointer >= 0) {
             int16_t tx = (int16_t)((uint8_t)(objective_pos.x >> 8) - scanner_x);
             int16_t ty = (int16_t)((uint8_t)(objective_pos.y >> 8) - scanner_y);
@@ -475,29 +453,24 @@ void UpdateScanner(short x, short y)
             if ((uint32_t)(rad * rad) <= (uint32_t)(tx * tx + ty * ty)) {
                 int16_t px = (int16_t)(((int32_t)sin_table[dir] * rad) >> 8);
                 int16_t py = (int16_t)(((int32_t)cos_table[dir] * rad) >> 8);
-                int16_t x0 = (int16_t)(16 - scanner_dx + px), y0 = (int16_t)(12 - scanner_dy + py);
-                uint32_t colours;
+                int16_t x0 = (int16_t)(ax + px), y0 = (int16_t)(ay + py);
                 rad >>= 1;
                 dir -= 0x40;
                 px = (int16_t)(((int32_t)sin_table[dir] * rad) >> 8);
                 py = (int16_t)(((int32_t)cos_table[dir] * rad) >> 8);
-                x0 -= px;
-                y0 -= py;
-                colours = (uint32_t)(0x8000 | (uint8_t)(hud_pointer << 4)) << 16 | (uint16_t)hud_pointer;
-                line_bitmap(x0, y0, (short)(px * 2), (short)(py * 2), buf, colours);
+                scan_line((int16_t)(x0 - px), (int16_t)(y0 - py), (int16_t)(px * 2), (int16_t)(py * 2), (uint8_t)hud_pointer);
             }
         }
         if (hud_near >= 0) {
-            int16_t cx = (int16_t)((uint8_t)(objective_pos.x >> 8) - scanner_x - scanner_dx + 16);
-            int16_t cy = (int16_t)((uint8_t)(objective_pos.y >> 8) - scanner_y - scanner_dy + 12);
+            int16_t cx = (int16_t)((uint8_t)(objective_pos.x >> 8) - scan_x);
+            int16_t cy = (int16_t)((uint8_t)(objective_pos.y >> 8) - scan_y);
             int16_t rad = (int16_t)(((anim_ticks & 0x30) >> 4) + 1);
-            uint32_t colours = (uint32_t)(0x8000 | (uint8_t)(hud_near << 4)) << 16 | (uint16_t)hud_near;
             int16_t lx = cx, ly = (int16_t)(cy + rad);
             uint8_t ang = 0xE0;
             for (;;) {
                 int16_t nx = (int16_t)((((int32_t)sin_table[ang] * rad) >> 8) + cx);
                 int16_t ny = (int16_t)((((int32_t)cos_table[ang] * rad) >> 8) + cy);
-                line_bitmap(lx, ly, (short)(nx - lx), (short)(ny - ly), buf, colours);
+                scan_line(lx, ly, (int16_t)(nx - lx), (int16_t)(ny - ly), (uint8_t)hud_near);
                 lx = nx;
                 ly = ny;
                 if (ang < 0x20)
@@ -505,7 +478,7 @@ void UpdateScanner(short x, short y)
                 ang -= 0x20;
             }
         }
-        dma_queue_add(A68(buf), 0x827A80, 0xC0);
+        gfx_scanner(scan, scan_w, scan_h);
         scanner_busy = 0;
     }
     if (combat_music < 0)
@@ -521,16 +494,14 @@ void UploadMessage(void)
     if (!message_dirty)
         return;
     vbl_refresh |= 0x80;
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0x6D800003);
     for (i = 0; i < 30; i++) {
         int8_t c = (int8_t)((uint8_t)message_buf[i] - 0x2C);
+        uint32_t t = (uint32_t)(0x76C + i) << 5;
         if (c < 0)
             for (j = 0; j < 16; j++)
-                vdp_data_w16(0xFFFF);
+                gfx_tile_word(t + j * 2, 0xFFFF);
         else
-            for (j = 0; j < 32; j += 2)
-                vdp_data_w16(ROM16(0x30CC + (uint8_t)c * 32 + j));
+            tiles_from(t, 0x30CC + (uint8_t)c * 32, 16);
     }
     vblank_tail(1);
     message_dirty = 0;

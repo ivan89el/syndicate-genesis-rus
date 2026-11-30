@@ -2,6 +2,7 @@
 // loaded into the ROM image at startup. One file per range, named ADDR_label.bin (ADDR_label.txt for text);
 // the samples as WAV files for the host to play.
 #include "assets.hpp"
+#include "graphics.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -44,7 +45,7 @@ const Range ranges[] = {
     {0x0320ba, "anim_starts"},
     {0x152b12, "map_descs"},
     {0x1537d4, nullptr}, // packed briefings: briefings_*.txt
-    {0x1596d8, "intro_movie"},
+    {0x1596d8, nullptr}, // the intro movie: gfx/intro/*.png
     {0x1b8c68, "intro_cues"},
     {0x1c5700, "list_panel_gfx"},
     {0x1c5a1a, "portrait_panel_gfx"},
@@ -584,6 +585,7 @@ bool extract(const std::string &rom_path, const std::string &dir, std::string *e
     }
     std::error_code ec;
     std::filesystem::create_directories(dir + "sfx", ec);
+    if (!graphics::extract(d, dir, err)) return false;
     auto write = [&](const std::string &name, const uint8_t *p, size_t size) {
         std::ofstream o(dir + name, std::ios::binary);
         o.write(reinterpret_cast<const char *>(p), size);
@@ -785,7 +787,7 @@ bool load(const std::string &dir, uint8_t *rom, std::string *err) {
             *err = "Missing asset " + dir + sample_file(n);
             return false;
         }
-    return true;
+    return graphics::load(dir, rom, err);
 }
 
 } // namespace assets

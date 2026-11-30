@@ -12,6 +12,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <vector>
 
 extern "C" void game_main(void);
 
@@ -24,12 +25,14 @@ static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_Gamepad *gamepad;
-static uint32_t pixels[320 * 240];
+// The picture: 448 lines (twice the game's 224), as wide as the window's shape (or --size W H).
+static std::vector<uint32_t> pixels;
+static int out_w, out_h, fixed_w, fixed_h;
 static uint64_t next_tick;
 static uint32_t frame_count;
 static bool headless;
 
-// --plan FILE: lines "FRAME press|release BUTTON", "FRAME shot PATH", "FRAME vram|ram PATH", "FRAME exit" (testing)
+// --plan FILE: lines "FRAME press|release BUTTON", "FRAME shot PATH", "FRAME ram PATH", "FRAME exit" (testing)
 struct PlanStep {
     std::string cmd, arg;
 };
@@ -109,18 +112,98 @@ static unsigned pad_buttons() {
     if (btn(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || lx < -16000) b |= BTN_LEFT;
     if (btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || lx > 16000) b |= BTN_RIGHT;
     if (btn(SDL_GAMEPAD_BUTTON_START)) b |= BTN_START;
+    if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000) return b; // L2 + face button: pad_actions
     if (btn(SDL_GAMEPAD_BUTTON_WEST)) b |= BTN_A;
     if (btn(SDL_GAMEPAD_BUTTON_SOUTH)) b |= BTN_B;
     if (btn(SDL_GAMEPAD_BUTTON_EAST)) b |= BTN_C;
     return b;
 }
 
-static unsigned held_buttons;
+static unsigned key_actions() {
+    const bool *k = SDL_GetKeyboardState(nullptr);
+    unsigned a = 0;
+    if (k[SDL_SCANCODE_Q]) a |= ACT_PANIC | ACT_QUIT;
+    if (k[SDL_SCANCODE_E]) a |= ACT_SLEEP;
+    if (k[SDL_SCANCODE_R]) a |= ACT_GUARD;
+    if (k[SDL_SCANCODE_DELETE]) a |= ACT_DESTRUCT;
+    if (k[SDL_SCANCODE_G]) a |= ACT_GROUP;
+    if (k[SDL_SCANCODE_T]) a |= ACT_DROP;
+    for (int n = 0; n < 4; n++)
+        if (k[SDL_SCANCODE_1 + n]) a |= ACT_AGENT1 << n;
+    return a;
+}
+
+static unsigned pad_actions() {
+    if (!gamepad) return 0;
+    auto btn = [](SDL_GamepadButton x) { return SDL_GetGamepadButton(gamepad, x); };
+    bool l1 = btn(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER), r1 = btn(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    bool l2 = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000;
+    bool r2 = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000;
+    if (l1 && l2 && r1 && r2) return ACT_DESTRUCT;
+    if (!l2) {
+        unsigned a = 0;
+        if (btn(SDL_GAMEPAD_BUTTON_NORTH)) a |= ACT_GROUP | ACT_QUIT;
+        if (l1 && !r2) a |= ACT_PREV;
+        if (r1 && !r2) a |= ACT_NEXT;
+        return a;
+    }
+    unsigned a = 0;
+    if (btn(SDL_GAMEPAD_BUTTON_SOUTH)) a |= ACT_PANIC;
+    if (btn(SDL_GAMEPAD_BUTTON_EAST)) a |= ACT_SLEEP;
+    if (btn(SDL_GAMEPAD_BUTTON_WEST)) a |= ACT_GUARD;
+    if (btn(SDL_GAMEPAD_BUTTON_NORTH)) a |= ACT_DROP;
+    return a;
+}
+
+static unsigned held_buttons, held_actions;
 
 extern "C" unsigned host_buttons(int pad) { return pad == 0 ? held_buttons : 0; }
 
+extern "C" unsigned host_actions(void) { return held_actions; }
+
+// Saved games: save/slotN.sav next to the executable.
+static std::string slot_path(int n) { return std::string(SDL_GetBasePath()) + "save/slot" + std::to_string(n + 1) + ".sav"; }
+
+extern "C" void host_map_gaps(int map, void (*put)(int col, int row, uint16_t cell0, uint16_t cell1)) {
+    char name[32];
+    std::snprintf(name, sizeof name, "patches/map_%02d.txt", map);
+    std::ifstream f(std::string(SDL_GetBasePath()) + name);
+    std::string line;
+    while (std::getline(f, line)) {
+        int col, row;
+        unsigned a, b;
+        if (line[0] != '#' && std::sscanf(line.c_str(), "%d %d %x %x", &col, &row, &a, &b) == 4) put(col, row, uint16_t(a), uint16_t(b));
+    }
+}
+
+extern "C" int host_load_slot(int n, void *buf, unsigned size) {
+    std::ifstream f(slot_path(n), std::ios::binary);
+    return f.read(static_cast<char *>(buf), size) && f.peek() == EOF;
+}
+
+extern "C" int host_save_slot(int n, const void *buf, unsigned size) {
+    SDL_CreateDirectory((std::string(SDL_GetBasePath()) + "save").c_str());
+    std::ofstream f(slot_path(n), std::ios::binary);
+    return f.write(static_cast<const char *>(buf), size) ? 1 : 0;
+}
+
+// The picture size for a window of w x h pixels (or the fixed one).
+static void set_output(int w, int h) {
+    int ow = fixed_w ? fixed_w : std::max(320, int(448.0 * w / std::max(h, 1) + 0.5)), oh = fixed_w ? fixed_h : 448;
+    if (ow == out_w && oh == out_h) return;
+    out_w = ow;
+    out_h = oh;
+    pixels.assign(size_t(out_w * out_h), 0);
+    gfx_output(out_w, out_h);
+    if (!renderer) return;
+    if (texture) SDL_DestroyTexture(texture);
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, out_w, out_h);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART);
+    SDL_SetRenderLogicalPresentation(renderer, out_w, out_h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+}
+
 static void save_png(const std::string &path) {
-    SDL_Surface *s = SDL_CreateSurfaceFrom(vdp_width(), vdp_height(), SDL_PIXELFORMAT_XRGB8888, pixels, 320 * 4);
+    SDL_Surface *s = SDL_CreateSurfaceFrom(out_w, out_h, SDL_PIXELFORMAT_XRGB8888, pixels.data(), out_w * 4);
     if (s) {
         SDL_SavePNG(s, path.c_str());
         SDL_DestroySurface(s);
@@ -132,8 +215,12 @@ static void hint() {
 }
 
 extern "C" void host_frame(void) {
-    vdp_render(pixels, 320, hint);
-    int w = vdp_width(), h = vdp_height();
+    if (!headless) {
+        int w, h;
+        SDL_GetWindowSizeInPixels(window, &w, &h);
+        set_output(w, h);
+    }
+    gfx_render(pixels.data(), out_w, hint);
 
     auto range = plan.equal_range(frame_count);
     for (auto it = range.first; it != range.second; ++it) {
@@ -144,9 +231,9 @@ extern "C" void host_frame(void) {
         if (s.cmd == "press" && names.count(s.arg)) plan_held |= names.at(s.arg);
         else if (s.cmd == "release" && names.count(s.arg)) plan_held &= ~names.at(s.arg);
         else if (s.cmd == "shot") save_png(s.arg);
-        else if (s.cmd == "vram" || s.cmd == "ram") {
+        else if (s.cmd == "ram") {
             std::ofstream o(s.arg, std::ios::binary);
-            o.write(reinterpret_cast<const char *>(s.cmd == "vram" ? vdp_vram : ram), 0x10000);
+            o.write(reinterpret_cast<const char *>(ram), 0x10000);
         }
         else if (s.cmd == "exit") std::exit(0);
     }
@@ -154,32 +241,37 @@ extern "C" void host_frame(void) {
 
     if (!headless) {
         SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_EVENT_QUIT) std::exit(0);
-            if (e.type == SDL_EVENT_GAMEPAD_ADDED && !gamepad) gamepad = SDL_OpenGamepad(e.gdevice.which);
-            if (e.type == SDL_EVENT_GAMEPAD_REMOVED && gamepad && SDL_GetGamepadID(gamepad) == e.gdevice.which) {
-                SDL_CloseGamepad(gamepad);
-                gamepad = nullptr;
+        bool paused;
+        do {
+            while (SDL_PollEvent(&e)) {
+                if (e.type == SDL_EVENT_QUIT) std::exit(0);
+                if (e.type == SDL_EVENT_GAMEPAD_ADDED && !gamepad) gamepad = SDL_OpenGamepad(e.gdevice.which);
+                if (e.type == SDL_EVENT_GAMEPAD_REMOVED && gamepad && SDL_GetGamepadID(gamepad) == e.gdevice.which) {
+                    SDL_CloseGamepad(gamepad);
+                    gamepad = nullptr;
+                }
+                if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RETURN && (e.key.mod & SDL_KMOD_ALT) && !e.key.repeat)
+                    SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN));
             }
-            if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RETURN && (e.key.mod & SDL_KMOD_ALT) && !e.key.repeat)
-                SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN));
-        }
-        SDL_UpdateTexture(texture, nullptr, pixels, 320 * 4);
-        SDL_FRect src{0, 0, float(w), float(h)};
-        SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+            // Pause while the window does not have input focus.
+            paused = !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
+            if (paused) SDL_WaitEventTimeout(nullptr, 100);
+        } while (paused);
+        SDL_UpdateTexture(texture, nullptr, pixels.data(), out_w * 4);
         SDL_RenderClear(renderer);
-        SDL_RenderTexture(renderer, texture, &src, nullptr);
+        SDL_RenderTexture(renderer, texture, nullptr, nullptr);
         SDL_RenderPresent(renderer);
         next_tick += 1000000000ull / 60;
         uint64_t now = SDL_GetTicksNS();
         if (next_tick > now) SDL_DelayPrecise(next_tick - now);
         else if (now - next_tick > 100000000ull) next_tick = now;
         held_buttons = key_buttons() | pad_buttons();
+        held_actions = key_actions() | pad_actions();
     } else
         held_buttons = 0;
     held_buttons |= plan_held;
 
-    if ((vdp_regs[1] & 0x20) && int_mask < 6 && vint_handler) {
+    if (int_mask < 6 && vint_handler) {
         int saved = int_mask;
         int_mask = 7;
         vint_handler();
@@ -216,6 +308,10 @@ int main(int argc, char **argv) {
         if (a == "--rom" && i + 1 < argc) rom_path = argv[++i];
         else if (a == "--headless") headless = true;
         else if (a == "--scale" && i + 1 < argc) scale = std::atoi(argv[++i]);
+        else if (a == "--size" && i + 2 < argc) {
+            fixed_w = std::max(320, std::atoi(argv[++i]));
+            fixed_h = std::max(224, std::atoi(argv[++i]));
+        }
         else if (a == "--plan" && i + 1 < argc) {
             std::ifstream pf(argv[++i]);
             std::string line;
@@ -228,7 +324,7 @@ int main(int argc, char **argv) {
                 plan.emplace(fr, s);
             }
         } else {
-            std::fprintf(stderr, "usage: %s [--rom DUMP] [--scale N] [--headless] [--plan FILE]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [--rom DUMP] [--scale N] [--size W H] [--headless] [--plan FILE]\n", argv[0]);
             return 1;
         }
     }
@@ -243,9 +339,12 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "window: %s\n", SDL_GetError());
             return 1;
         }
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, 320, 240);
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
     }
+    if (headless && !fixed_w) {
+        fixed_w = 796;
+        fixed_h = 448;
+    }
+    set_output(320 * scale, 224 * scale);
 
     std::string dir = std::string(SDL_GetBasePath()) + "data/";
     std::string err;
@@ -264,7 +363,6 @@ int main(int argc, char **argv) {
     }
 
     if (!headless) audio_init(dir);
-    vdp_reset();
     next_tick = SDL_GetTicksNS();
     game_main();
     return 0;

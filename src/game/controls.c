@@ -81,7 +81,7 @@ static void set_marker_range(void)
 static int on_screen(const struct obj *o, int16_t top)
 {
     int16_t x = (int16_t)((o->x >> 4) - cam_x), y = (int16_t)((o->y >> 5) - cam_y - top);
-    return (uint16_t)x <= 0x140 && (uint16_t)y < 0xB0;
+    return (uint16_t)(x + view_ex) <= 0x140 + 2 * view_ex && (uint16_t)(y + view_above) < 0xB0 + view_above + view_below - 48;
 }
 
 /* octant_tests (009D96): is angle a within the octant the agent faces (0x40 wide). */
@@ -194,7 +194,7 @@ static void pad_retarget(void)
     cls = target_class();
     c = at(cur);
     best = cur;
-    top = (uint16_t)((cam_y + 0x10) << 5);
+    top = (uint16_t)((cam_y + 0x10 > view_above ? cam_y + 0x10 - view_above : 0) << 5);
     lim = top;
     switch (dir) {
     case 2:
@@ -206,7 +206,7 @@ static void pad_retarget(void)
     case 3:
     case 4:
     case 5:
-        lim = top + 0x1600;
+        lim = top + 0x1600 + ((view_above + view_below - 48) << 5);
         break;
     }
     for (l = onscreen_list; l[0]; l += 2) {
@@ -481,8 +481,8 @@ static int pad_move(void)
     int16_t d;
     int16_t x, y;
 
-    if (two_players && ((uint16_t)(((uint16_t)AG->x >> 4) - cam_x) >= 0x140 ||
-                        (uint16_t)(((uint16_t)AG->y >> 5) - cam_y - 8) >= 0xB0)) {
+    if (two_players && ((uint16_t)(((uint16_t)AG->x >> 4) - cam_x + view_ex) >= 0x140 + 2 * view_ex ||
+                        (uint16_t)(((uint16_t)AG->y >> 5) - cam_y - 8 + view_above) >= 0xB0 + view_above + view_below - 48)) {
         AG->flags &= 0x7FFF;
         if (AG->vehicle) {
             P[P_STAY] = 0xFF;
@@ -512,7 +512,8 @@ static int pad_move(void)
     P[P_STAY] = 0;
     if (AG->speed)
         pad2_group_speed = AG->speed;
-    if ((uint16_t)(((uint16_t)x >> 4) - cam_x) < 0x140 && (uint16_t)(((uint16_t)y >> 5) - cam_y - 8) < 0xB0)
+    if ((uint16_t)(((uint16_t)x >> 4) - cam_x + view_ex) < 0x140 + 2 * view_ex &&
+        (uint16_t)(((uint16_t)y >> 5) - cam_y - 8 + view_above) < 0xB0 + view_above + view_below - 48)
         return 0;
     if (!AG->vehicle) {
         cmd_stay();
@@ -567,6 +568,52 @@ static void pad_use_item(uint16_t id)
 /* A fresh press is 0xFF, held 0x7F (consumed), released 0. */
 #define FRESH(b) ((int8_t)(b) < 0)
 
+/* Start & A: in a vehicle leave it when stopped (returns 1), else group mode on/off (returns 0). */
+static int toggle_group(void)
+{
+    if (AG->vehicle) {
+        if (!AG->speed) {
+            P[P_STAY] = 0xFF;
+            hud_msg = 0x12;
+            CMD->op = 0x19;
+        }
+        return 1;
+    }
+    CMD->arg0 = (uint16_t)AG->x;
+    CMD->arg1 = (uint16_t)AG->y;
+    if (P[P_GROUP]) {
+        P[P_GROUP] = 0;
+        hud_msg = 2;
+        CMD->op = 0x38;
+    } else {
+        P[P_GROUP] = 0xFF;
+        hud_msg = 1;
+        CMD->op = 0x23;
+    }
+    return 0;
+}
+
+/* Start & B: drop the held weapon (or the last chosen item), not in a vehicle. */
+static void drop_weapon(void)
+{
+    uint16_t it;
+    if (AG->vehicle)
+        return;
+    it = AG->held;
+    if (!it && !(it = *LASTW))
+        return;
+    if (AG->type || AG->resume_type)
+        return;
+    CMD->arg0 = it;
+    CMD->op = 0xA;
+    P[P_STAY] = 0xFF;
+    it = ((struct item *)at(it))->next_item;
+    *LASTW = it ? it : AG->items;
+    hud_msg = 8;
+}
+
+static unsigned actions; /* host actions newly pressed this frame (port addition, player 1 only) */
+
 /* pad_command (0093D4): turn the pad into the command for its selected agent (a dead one passes to the
    next living agent). */
 static void pad_command(void)
@@ -597,8 +644,44 @@ static void pad_command(void)
     AG->flags |= (short)0x8000;
     *focus_slot() = AG;
 
+    if (CMD == &syndicates[0] && actions) {
+        unsigned n;
+        if (actions & ACT_DESTRUCT) {
+            hud_msg = 0x13;
+            CMD->op = 0x10;
+        } else if (actions & ACT_PANIC) {
+            targeting_on();
+            hud_msg = 3;
+            CMD->op = 0x11;
+        } else if (actions & ACT_GUARD) {
+            targeting_on();
+            hud_msg = 4;
+            CMD->op = 0xF;
+        } else if (actions & ACT_SLEEP) {
+            P[P_MARKER] = 0;
+            hud_msg = 5;
+            CMD->op = 0x1C;
+        } else if (actions & ACT_GROUP) {
+            if (!toggle_group())
+                return;
+        } else if (actions & ACT_DROP) {
+            drop_weapon();
+            return;
+        } else if (actions & (ACT_PREV | ACT_NEXT)) {
+            pad_select_agent(actions & ACT_PREV ? 4 : 8);
+            return;
+        } else {
+            for (n = 0; n < 4; n++)
+                if (actions & ACT_AGENT1 << n && n < (unsigned)squad_max && agents[REC->first_agent + n].hp >= 0) {
+                    CMD->arg0 = n;
+                    CMD->op = 6;
+                }
+            return;
+        }
+        goto group;
+    }
+
     if (P[P_START]) {
-        uint16_t it;
         if (!FRESH(P[P_START]))
             return;
         if ((game_flags & 6) && !(P[P_START + 1] | P[P_START + 2] | P[P_START + 3]))
@@ -608,43 +691,16 @@ static void pad_command(void)
             P[P_A] = 0x7F;
             if (P[P_B] || P[P_C])
                 return;
-            if (AG->vehicle) {
-                if (!AG->speed) {
-                    P[P_STAY] = 0xFF;
-                    hud_msg = 0x12;
-                    CMD->op = 0x19;
-                }
+            if (toggle_group())
                 goto group;
-            }
-            CMD->arg0 = (uint16_t)AG->x;
-            CMD->arg1 = (uint16_t)AG->y;
-            if (P[P_GROUP]) {
-                P[P_GROUP] = 0;
-                hud_msg = 2;
-                CMD->op = 0x38;
-            } else {
-                P[P_GROUP] = 0xFF;
-                hud_msg = 1;
-                CMD->op = 0x23;
-            }
             return;
         }
         if (!P[P_B])
             return;
         P[P_B] = 0x7F;
-        if (P[P_C] || AG->vehicle)
+        if (P[P_C])
             return;
-        it = AG->held;
-        if (!it && !(it = *LASTW))
-            return;
-        if (AG->type || AG->resume_type)
-            return;
-        CMD->arg0 = it;
-        CMD->op = 0xA;
-        P[P_STAY] = 0xFF;
-        it = ((struct item *)at(it))->next_item;
-        *LASTW = it ? it : AG->items;
-        hud_msg = 8;
+        drop_weapon();
         return;
     }
 
@@ -776,8 +832,11 @@ group:
    hands over to pad 2) and set the marker ranges. */
 void ReadControls(void)
 {
+    static unsigned held;
     int i;
     LatchPadState();
+    actions = host_actions() & ~held;
+    held = host_actions();
     for (i = 0; i < 4; i++)
         agents[i].flags &= 0x7FFF;
     P = &pad_new;

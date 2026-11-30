@@ -9,6 +9,7 @@
 #include "attract.h"
 #include "equip.h"
 #include "research.h"
+#include "save.h"
 
 struct s6 {
     int32_t v;
@@ -86,6 +87,7 @@ void GameFlow(void)
 {
     char buf[108];
     unsigned short choice;
+    char loaded = 0;
 
     InitGameVars();
     ram_A86A = cur_mission = 1;
@@ -122,11 +124,15 @@ void GameFlow(void)
                 passcode_valid = 0;
                 break;
             } else if (choice == 2) {
+                if ((loaded = SaveLoadScreen(0)) != 0)
+                    break;
+                continue;
+            } else if (choice == 3) {
                 if ((unsigned char)PasscodeScreen(keep_screen = 1))
                     break;
                 keep_screen = 1;
                 continue;
-            } else if (choice == 3) {
+            } else if (choice == 4) {
                 if ((unsigned char)TrainingScreen())
                     continue;
             }
@@ -140,8 +146,9 @@ void GameFlow(void)
             continue;
         keep_screen = 1;
     }
-    rng_seed = 0;
-    PlayGame();
+    if (!loaded)
+        rng_seed = 0;
+    PlayGame(loaded);
     game_exit();
 }
 

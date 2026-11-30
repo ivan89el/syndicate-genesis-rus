@@ -18,6 +18,7 @@ struct agent_draw_rec {
 };
 
 /* Scenery script (16 bytes each from 0xFFFFF3BA, 0-timer ends). */
+#pragma pack(push, 2)
 struct scenery_script {
     uint16_t timer;
     uint32_t cur;           /* next frame byte (68000 address) */
@@ -25,6 +26,7 @@ struct scenery_script {
     uint32_t frames;        /* frame set: tile groups, block count, frame offsets, tile data */
     uint16_t blocks;        /* offset in scenery_data of the VRAM block commands */
 };
+#pragma pack(pop)
 
 extern short view_cell_x, view_cell_y;
 extern unsigned short cam_x, cam_y;
@@ -77,6 +79,7 @@ void draw_map(void);
 void scroll_map(int16_t dx, int16_t dy);
 uint16_t cell_priority_at(short x, short y);
 uint16_t plane_cell_at(short x, short y);
+uint16_t plane_cells_at(short x, short y, int n);
 void InitSceneryScripts(short map);
 void AnimateBackdrop(void);
 void anim1_step(uint16_t dt);

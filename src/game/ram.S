@@ -398,6 +398,9 @@ ram:
 	.globl	pad2_c_latch
 	.set	pad2_c_latch, ram + 0xcd4f
 	.globl	clock
+#ifdef __ELF__
+	.hidden	clock
+#endif
 	.set	clock, ram + 0xcd50
 	.globl	frame_ticks
 	.set	frame_ticks, ram + 0xcd54
@@ -543,10 +546,6 @@ ram:
 	.set	double_move, ram + 0xa9dc
 	.globl	sprite_len
 	.set	sprite_len, ram + 0xb672
-	.globl	sprite_list
-	.set	sprite_list, ram + 0xb674
-	.globl	vram_queue
-	.set	vram_queue, ram + 0xb8f4
 	.globl	script_buf
 	.set	script_buf, ram + 0xbb86
 	.globl	vbl_wait
@@ -711,4 +710,6 @@ ram:
 	.set	vdp_queue, ram + 0xcc70
 	.globl	ram_CD86
 	.set	ram_CD86, ram + 0xcd86
+#ifdef __ELF__
 	.section	.note.GNU-stack,"",@progbits
+#endif

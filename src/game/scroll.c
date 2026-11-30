@@ -1,6 +1,6 @@
 /* Mission map display, from scroll.s and scenery.s: the map is drawn on planes A (buildings) and B
-   (ground), both at VRAM 0xC000 (B shows the lower half through vscroll_b); smooth scrolling is spread
-   over 4 frames (3 on PAL) by the VBlank work, which also moves the queued sprites. */
+   (ground), each holding the whole map (the original streams the view into one 64x64 plane); smooth
+   scrolling is spread over 4 frames (3 on PAL) by the VBlank work, which also moves the queued sprites. */
 #include <string.h>
 #include "render.h"
 
@@ -33,7 +33,8 @@ void init_screen(short big)
     vscroll_a = vscroll_b = 0;
     vdp_planes[0] = 0x8230;
     vdp_planes[1] = 0x8407;
-    vdp_ctrl_w16(0x9299);
+    gfx_mission(0);
+    gfx_window(LAYER_B, 25);
     vdp_window = big ? 0x833C : 0x8338;
     plane_a_attr = 0;
     plane_b_attr = 0x2000;
@@ -47,23 +48,39 @@ void init_screen(short big)
     text_reset();
 }
 
+/* The limits lo..hi narrowed by a at the low end and b at the high end, so that the larger view stays on
+   the map; their middle when that leaves nothing. */
+static void narrow(short *lo, short *hi, int a, int b)
+{
+    int l = *lo + a, h = *hi - b;
+    if (l > h)
+        l = h = (l + h) / 2;
+    *lo = (short)l;
+    *hi = (short)h;
+}
+
 /* SetScroll (006D96): jump the view to cell x, y (even, within scroll_min/max) and redraw the map. */
 void SetScroll(short x, short y)
 {
+    short x0 = scroll_min_x, x1 = scroll_max_x, y0 = scroll_min_y, y1 = scroll_max_y;
+    narrow(&x0, &x1, (view_ex + 15) / 16 * 2, (view_ex + 15) / 16 * 2);
+    narrow(&y0, &y1, (view_above + 7) / 8 * 2, (view_below - 48 + 7) / 8 * 2);
     if (x < 0)
         x = 0;
     if (y < 0)
         y = 0;
     x &= 0xFE;
     y &= 0xFE;
-    if (x < scroll_min_x)
-        x = scroll_min_x;
-    if (x > scroll_max_x)
-        x = scroll_max_x;
-    if (y < scroll_min_y)
-        y = scroll_min_y;
-    if (y > scroll_max_y)
-        y = scroll_max_y;
+    if (x < x0)
+        x = x0;
+    if (x > x1)
+        x = x1;
+    if (y < y0)
+        y = y0;
+    if (y > y1)
+        y = y1;
+    x &= 0xFE;
+    y &= 0xFE;
     view_cell_x = x;
     view_cell_y = y;
     map_scroll_x = cam_x = view_org_x = (uint16_t)(x << 3);
@@ -72,26 +89,29 @@ void SetScroll(short x, short y)
     draw_map();
 }
 
-/* ScrollToward (006E1A): move the camera towards x, y (within cam_min/max) by at most 14 x 7 pixels (28 x
-   14 when smooth; a clamped smooth step is done at once). Smooth steps are spread over the next frames by
-   the VBlank work; otherwise the map is scrolled now. */
+/* ScrollToward (006E1A): move the camera towards x, y (within cam_min/max, narrowed for the larger view) by
+   at most 14 x 7 pixels (28 x 14 when smooth; a clamped smooth step is done at once). Smooth steps are
+   spread over the next frames by the VBlank work; otherwise the map is scrolled now. */
 void ScrollToward(short x, short y, short smooth)
 {
     short dx, dy, lim = smooth ? 14 : 7;
+    short x0 = cam_min_x, x1 = cam_max_x, y0 = cam_min_y, y1 = cam_max_y;
     int clamped = 0;
 
+    narrow(&x0, &x1, view_ex, view_ex);
+    narrow(&y0, &y1, view_above, view_below - 48);
     if (x < 0)
         x = 0;
     if (y < 0)
         y = 0;
-    if (x < cam_min_x)
-        x = cam_min_x;
-    if (x > cam_max_x)
-        x = cam_max_x;
-    if (y < cam_min_y)
-        y = cam_min_y;
-    if (y > cam_max_y)
-        y = cam_max_y;
+    if (x < x0)
+        x = x0;
+    if (x > x1)
+        x = x1;
+    if (y < y0)
+        y = y0;
+    if (y > y1)
+        y = y1;
     dx = x - cam_x;
     dy = y - cam_y;
     if ((unsigned short)(dy < 0 ? -dy : dy) > (unsigned short)lim) {
@@ -135,6 +155,8 @@ void ScrollToward(short x, short y, short smooth)
 static void scroll_step_ntsc(int16_t frames, int16_t px, int16_t py);
 static void scroll_step_pal(int16_t frames, int16_t px, int16_t py);
 
+static struct gfx_sprite_src queue_src[GFX_SPRITES]; /* the sources of the sprites in vram_queue */
+
 /* ScrollUpdate (006F1A): end of a mission frame: swap the draw buffers, copy the sprite list to vram_queue
    for the VBlank DMA and start the pending smooth scroll. */
 void ScrollUpdate(void)
@@ -164,9 +186,10 @@ void ScrollUpdate(void)
     scroll_moved = (scroll_step[0] || scroll_step[1]) ? 0xFF : 0;
     vram_queue[0] = sprite_len;
     n = sprite_len >> 4;
-    if (n > 0x27)
-        n = 0x27;
+    if (n > GFX_SPRITES / 2 - 1)
+        n = GFX_SPRITES / 2 - 1;
     memcpy(vram_queue + 1, sprite_list, (n + 1) * 16);
+    memcpy(queue_src, sprite_src, (n + 1) * 2 * sizeof *queue_src);
     if (!is_pal) {
         step_agent_sprites(3);
         if (scroll_moved) {
@@ -186,10 +209,13 @@ void ScrollUpdate(void)
     vdp_busy = 0;
 }
 
+/* vram_queue (RAM 0xFFFFB8F4 in the original): the sprite list length and a copy of the list. */
+uint16_t vram_queue[1 + GFX_SPRITES * 4];
+
 /* dma_sprite_list from a queue copy (length word, then the list). */
 void dma_sprite_list_at(uint16_t *queue)
 {
-    dma_vram(A68(queue + 1), 0x827800, (uint16_t)((queue[0] + 8) >> 1));
+    gfx_sprites((struct gfx_sprite *)(queue + 1), queue_src, (queue[0] + 8u) >> 3, hud_sprites(scroll_sprite_len));
 }
 
 static void scroll_apply(int16_t frames, int16_t dx, int16_t dy)
@@ -332,21 +358,27 @@ void finish_agent_sprites(void)
     }
 }
 
-/* load_map_tiles (0071EC): planes A and B both at VRAM 0xC000, the map's tile graphics from ROM 0x3303E
-   to VRAM 0x20 by the map's run list (positive = copy n tiles, negative = go back n tiles), scenery_data,
-   reserve 0x426 tiles, reset the draw buffers. */
+/* load_map_tiles (0071EC): the map planes (vdp_planes[1] 0x8406 marks the mission screen), the map's
+   tile graphics from ROM 0x3303E to tile 2 on by the map's run list (positive = copy n tiles, negative =
+   go back n tiles), scenery_data, reserve 0x426 tiles, reset the draw buffers. */
+/* Port: the VRAM tile each map tile bank tile was copied to (0: not loaded), for the gaps layer. */
+static uint16_t bank_vram[0x800];
+
 void load_map_tiles(void)
 {
-    uint32_t list, src = 0x3303E;
+    uint32_t list, src = 0x3303E, dst = 0x40;
     int8_t n;
 
     vdp_planes[0] = 0x8230;
     vdp_planes[1] = 0x8406;
+    gfx_mission(1);
     plane_a_attr = 0;
     plane_b_attr = 0;
+    gfx_layer_size(LAYER_A, 192, 100);
+    gfx_layer_size(LAYER_B, 192, 96);
+    gfx_layer_size(LAYER_G, 192, 96);
+    memset(bank_vram, 0, sizeof bank_vram);
     vram_alloc_reset();
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0x40400000);
     scenery_data = (uint32_t)(map_tiles - 4 + (int16_t)ROM16(map_tiles - 4));
     list = (uint32_t)(map_tiles - 2 + (int16_t)ROM16(map_tiles - 2));
     n = (int8_t)ROM8(list++);
@@ -354,10 +386,11 @@ void load_map_tiles(void)
         if (n < 0)
             src += (uint32_t)(-n) * 32;  /* suba of a negative count: skips forward */
         else {
-            int k = n ? n : 256, i;
-            for (; k; k--, src += 32)
-                for (i = 0; i < 32; i += 2)
-                    vdp_data_w16(ROM16(src + i));
+            int k = n ? n : 256;
+            for (; k; k--, src += 32, dst += 32) {
+                tiles_from(dst, src, 16);
+                bank_vram[((src - 0x3303E) >> 5) & 0x7FF] = (uint16_t)(dst >> 5);
+            }
         }
         n = (int8_t)ROM8(list++);
     } while (n);
@@ -368,43 +401,20 @@ void load_map_tiles(void)
     draw_buf_b = 0xCE46;
 }
 
-/* A map block: 2 cells from map_tiles (byte offset). */
-static void put_block(uint16_t ofs)
+/* A map block (byte offset into map_tiles) as 2 cells at block column col, row of a plane. */
+static void put_block(int layer, int col, int row, int32_t ofs)
 {
-    vdp_data_w32(ROM32(map_tiles + ofs));
-}
-
-static void put_ground(uint8_t block)
-{
-    put_block((uint16_t)(block * 4));
+    uint32_t v = ofs < 0 ? 0 : ROM32(map_tiles + (uint16_t)ofs);
+    gfx_put(layer, col * 2, row, (uint16_t)(v >> 16));
+    gfx_put(layer, col * 2 + 1, row, (uint16_t)v);
 }
 
 /* Building rows: map_blocks holds per row a word offset (from itself) to the row's run list: block offsets
-   >= 0, negative = that many empty blocks. Skips `col` blocks, then writes `count` blocks. */
+   >= 0, negative = that many empty blocks. */
 struct runs {
     uint32_t p;
     int16_t pending;        /* empties left in the current run */
 };
-
-static void runs_start(struct runs *r, uint32_t rowword, int16_t col)
-{
-    int16_t w;
-    r->p = rowword + (int16_t)ROM16(rowword);
-    r->pending = 0;
-    while (col > 0) {
-        w = (int16_t)ROM16(r->p);
-        r->p += 2;
-        if (w >= 0)
-            col--;
-        else {
-            col += w;
-            if (col < 0)
-                r->pending = -col;
-            if (col <= 0)
-                return;
-        }
-    }
-}
 
 /* Next block of the run list: offset into map_tiles, or -1 for empty. */
 static int32_t runs_next(struct runs *r)
@@ -422,52 +432,43 @@ static int32_t runs_next(struct runs *r)
     return -1;
 }
 
-static void put_run_block(int32_t b)
+/* A gaps layer cell: its map tile bank tile as the map loaded it, else from the gaps tile store (bit 15). */
+static uint16_t gap_cell(uint16_t cell)
 {
-    if (b < 0)
-        vdp_data_w32(0);
-    else
-        put_block((uint16_t)b);
-}
-
-/* draw_map_rows_a (007328): rows + 1 building rows from map_blocks at VDP command cmd, 20 blocks each. */
-static uint32_t draw_map_rows_a(uint32_t blocks, uint32_t cmd, int rows, int16_t col)
-{
+    uint16_t t = cell & 0x7FF;
     int i;
-    for (; rows >= 0; rows--, cmd += 0x800000, blocks += 2) {
-        vdp_ctrl_w32(cmd);
-        if (!ROM16(blocks)) {
-            for (i = 0; i < 20; i++)
-                vdp_data_w32(0);
-        } else {
-            struct runs r;
-            runs_start(&r, blocks, col);
-            for (i = 0; i < 20; i++)
-                put_run_block(runs_next(&r));
-        }
-    }
-    return blocks;
+    if (!cell)
+        return 0;
+    if (bank_vram[t])
+        return (uint16_t)((cell & 0x7800) | bank_vram[t]);
+    for (i = 0; i < 16; i++)
+        gfx_gap_tile_word((uint32_t)t * 32 + i * 2, bus_read16(0x3303E + (uint32_t)t * 32 + i * 2));
+    return (uint16_t)(cell | 0x8000);
 }
 
-/* draw_map_rows_b (007384): rows + 1 ground rows from map_buf (96 block bytes per row). */
-static const uint8_t *draw_map_rows_b(const uint8_t *m, uint32_t cmd, int rows)
+static void gap_block(int col, int row, uint16_t cell0, uint16_t cell1)
 {
-    int i;
-    for (; rows >= 0; rows--, cmd += 0x800000, m += 96) {
-        vdp_ctrl_w32(cmd);
-        for (i = 0; i < 20; i++)
-            put_ground(m[i]);
-    }
-    return m;
+    gfx_put(LAYER_G, col * 2, row, gap_cell(cell0));
+    gfx_put(LAYER_G, col * 2 + 1, row, gap_cell(cell1));
 }
 
-/* draw_map (007278): snap the camera to the 16 x 8 grid within 0x4B0 x 0x248 and draw the whole visible
-   map. */
+/* Port: the collision map's shapes for the walls (gfx_shape). */
+static void wall_bars(void)
+{
+    int row, col;
+    gfx_walls_clear();
+    for (row = 0; row < 96; row++)
+        for (col = 0; col < 96; col++)
+            gfx_shape(col, row, TILE_AT(row, col));
+}
+
+/* draw_map (007278): snap the camera to the 16 x 8 grid within 0x4B0 x 0x248 and draw the map: the
+   ground (map_buf, 96 blocks a row) on plane B, the buildings (map_blocks, 100 rows) on plane A. Port:
+   and the map's gaps layer (the ground under the buildings) on LAYER_G, the walls on it. */
 void draw_map(void)
 {
     uint16_t x, y;
-    uint32_t blocks;
-    const uint8_t *m;
+    int row, col, m;
 
     hscroll_a = hscroll_b = 0;
     vscroll_a = 0;
@@ -481,172 +482,28 @@ void draw_map(void)
         y = (int16_t)y >= 0x248 ? 0x248 : 0;
     cam_x = view_org_x = map_scroll_x = map_last_x = x;
     cam_y = view_org_y = map_scroll_y = map_last_y = y;
-    x >>= 4;
-    y >>= 3;
-    blocks = (uint32_t)map_blocks + y * 2;
-    m = (const uint8_t *)map_buf + y * 96 + x;
-    vdp_ctrl_w16(0x8F02);
-    m = draw_map_rows_b(m, 0x50000003, 15);
-    blocks = draw_map_rows_a(blocks, 0x40000003, 15, (int16_t)x);
-    draw_map_rows_b(m, 0x58000003, 5);
-    draw_map_rows_a(blocks, 0x48000003, 9, (int16_t)x);
-}
-
-/* A plane row or column split where it wraps: count1 items at cmd1, then count2 at cmd2. */
-struct span {
-    int n1, n2;
-};
-
-static struct span split(int total, int until_wrap)
-{
-    struct span s;
-    if (until_wrap && until_wrap < total) {
-        s.n1 = until_wrap;
-        s.n2 = total - until_wrap;
-    } else {
-        s.n1 = total;
-        s.n2 = 0;
+    for (row = 0; row < 96; row++)
+        for (col = 0; col < 96; col++)
+            put_block(LAYER_B, col, row, (uint8_t)map_buf[row * 96 + col] * 4);
+    for (row = 0; row < 100; row++) {
+        uint32_t blocks = (uint32_t)map_blocks + row * 2;
+        struct runs r = {blocks + (int16_t)ROM16(blocks), 0};
+        for (col = 0; col < 96; col++)
+            put_block(LAYER_A, col, row, ROM16(blocks) ? runs_next(&r) : -1);
     }
-    return s;
-}
-
-/* Row of 2-cell blocks at the left of the view, along the plane row cmd (column byte offset col). */
-static void scroll_row(int16_t edge, int bottom)
-{
-    uint32_t blocks;
-    const uint8_t *m;
-    uint16_t col, row, ra, rb;
-    uint32_t cmd_g, cmd_b, colofs;
-    struct span sp;
-    struct runs r;
-    int total, i;
-    uint16_t x0;
-
-    row = (uint16_t)(map_scroll_y + edge) >> 3;
-    col = map_scroll_x >> 4;
-    blocks = (uint32_t)map_blocks + row * 2 + (bottom ? 8 : 0);
-    m = (const uint8_t *)map_buf + row * 96 + col;
-    rb = (uint16_t)(vscroll_a + edge);
-    ra = (uint16_t)(rb + (bottom ? 32 : 0));
-    rb ^= 0x100;
-    cmd_g = 0x40000003 | (uint32_t)(((rb & 0x1F8) << 4) & 0xFFFF) << 16;
-    cmd_b = 0x40000003 | (uint32_t)(((ra & 0x1F8) << 4) & 0xFFFF) << 16;
-    colofs = (uint32_t)(((-hscroll_a) & 0x1F0) >> 2) << 16;
-    total = 20 + ((hscroll_a & 0xF) ? 1 : 0);
-    x0 = (uint16_t)(hscroll_a + 15) >> 4;
-    sp = split(total, x0);
-
-    vdp_ctrl_w32(cmd_g | colofs);
-    for (i = 0; i < sp.n1; i++)
-        put_ground(*m++);
-    if (sp.n2) {
-        vdp_ctrl_w32(cmd_g);
-        for (i = 0; i < sp.n2; i++)
-            put_ground(*m++);
-    }
-
-    vdp_ctrl_w32(cmd_b | colofs);
-    if (!ROM16(blocks)) {
-        for (i = 0; i < sp.n1; i++)
-            vdp_data_w32(0);
-        if (sp.n2) {
-            vdp_ctrl_w32(cmd_b);
-            for (i = 0; i < sp.n2; i++)
-                vdp_data_w32(0);
-        }
-        return;
-    }
-    runs_start(&r, blocks, (int16_t)col);
-    for (i = 0; i < sp.n1; i++)
-        put_run_block(runs_next(&r));
-    if (sp.n2) {
-        vdp_ctrl_w32(cmd_b);
-        for (i = 0; i < sp.n2; i++)
-            put_run_block(runs_next(&r));
-    }
-}
-
-/* The block at column col of the building row at rowword, scanning from the end of the row (the second
-   half of map_blocks, 100 words on) when col is past the middle. */
-static int32_t building_at(uint32_t rowword, int16_t col)
-{
-    uint32_t p;
-    int16_t w, n;
-    if (!ROM16(rowword))
-        return -1;
-    if (col <= 0x30) {
-        struct runs r;
-        runs_start(&r, rowword, col);
-        return runs_next(&r);
-    }
-    rowword += 0xC8;
-    if (!ROM16(rowword))
-        return -1;
-    p = rowword + (int16_t)ROM16(rowword);
-    n = 0x5F - col;
-    while (n) {
-        p -= 2;
-        w = (int16_t)ROM16(p);
-        if (w >= 0)
-            n--;
-        else {
-            n += w;
-            if (n > 0)
-                continue;
-            if (n < 0)
-                return -1;
+    for (m = 1; m <= 51; m++) /* the map's number: the first mission using its block table */
+        if (ROM32(0x152B12 + m * 24 + 8) == (uint32_t)map_blocks) {
+            host_map_gaps(m, gap_block);
             break;
         }
-    }
-    p -= 2;
-    w = (int16_t)ROM16(p);
-    return w < 0 ? -1 : w;
+    wall_bars();
 }
 
-/* Column of blocks at the left or right edge of the view. */
-static void scroll_column(int16_t edge)
-{
-    uint32_t blocks, cmd0, cmd;
-    const uint8_t *m;
-    uint16_t col, row;
-    struct span sp;
-    int total, i;
-
-    col = (uint16_t)(map_scroll_x + edge) >> 4;
-    row = map_scroll_y >> 3;
-    blocks = (uint32_t)map_blocks + row * 2;
-    m = (const uint8_t *)map_buf + row * 96 + col;
-    cmd0 = 0x40000003 | (uint32_t)((((uint16_t)(edge - hscroll_a)) & 0x1F0) >> 2) << 16;
-
-    total = 22 + ((vscroll_b & 7) ? 1 : 0);
-    sp = split(total, (uint16_t)(0x207 - vscroll_b) >> 3);
-    cmd = cmd0 | (uint32_t)(((vscroll_b & 0x1F8) << 4) & 0xFFFF) << 16;
-    for (i = 0; i < sp.n1 + sp.n2; i++, m += 96) {
-        if (i == sp.n1)
-            cmd = cmd0;
-        vdp_ctrl_w32(cmd);
-        put_ground(*m);
-        cmd += 0x800000;
-    }
-
-    total = 26 + ((vscroll_a & 7) ? 1 : 0);
-    sp = split(total, (uint16_t)(0x207 - vscroll_a) >> 3);
-    cmd = cmd0 | (uint32_t)(((vscroll_a & 0x1F8) << 4) & 0xFFFF) << 16;
-    for (i = 0; i < sp.n1 + sp.n2; i++, blocks += 2) {
-        if (i == sp.n1)
-            cmd = cmd0;
-        vdp_ctrl_w32(cmd);
-        put_run_block(building_at(blocks, (int16_t)col));
-        cmd += 0x800000;
-    }
-}
-
-/* scroll_map (007486): scroll the map by dx, dy within 0x4C0 x 0x250: the scroll registers, and the row and
-   column of cells that come into view. */
+/* scroll_map (007486): scroll the map by dx, dy within 0x4C0 x 0x250 (the original also draws the row and
+   column of cells that come into view). */
 void scroll_map(int16_t dx, int16_t dy)
 {
-    uint16_t x = (uint16_t)(map_scroll_x + dx), y = (uint16_t)(map_scroll_y + dy), old;
-    int row = 0, colf = 0;
+    uint16_t x = (uint16_t)(map_scroll_x + dx), y = (uint16_t)(map_scroll_y + dy);
 
     if (x > 0x4C0)
         x = (int16_t)x >= 0x4C0 ? 0x4C0 : 0;
@@ -656,63 +513,61 @@ void scroll_map(int16_t dx, int16_t dy)
     dy = (int16_t)(y - map_scroll_y);
     map_scroll_x = x;
     map_scroll_y = y;
-
-    old = map_last_y;
     map_last_y = y;
     if (dy) {
-        if (dy < 0) {
-            if ((y ^ old) & 0xFFF8)
-                row = -1;
-        } else if (!(old & 7) || (((y ^ old) & 0xFFF8) && (map_scroll_y & 7)))
-            row = 1;
         vscroll_a = (int16_t)((vscroll_a + dy) & 0x1FF);
         vscroll_b = vscroll_a ^ 0x100;
     }
-    old = map_last_x;
     map_last_x = x;
-    if (dx) {
-        if (dx < 0) {
-            if ((x ^ old) & 0xFFF0)
-                colf = -1;
-        } else if (!(old & 0xF) || (((x ^ old) & 0xFFF0) && (map_scroll_x & 0xF)))
-            colf = 1;
+    if (dx)
         hscroll_a = hscroll_b = (int16_t)((hscroll_a - dx) & 0x1FF);
-    }
-    vdp_ctrl_w16(0x8F02);
-    if (row)
-        scroll_row(row > 0 ? 0xB0 : 0, row > 0);
-    if (colf)
-        scroll_column(colf > 0 ? 0x140 : 0);
 }
 
-static uint32_t plane_a_read_cmd(short x, short y)
+/* A 9-bit scroll difference as a signed number. */
+static int sext9(int v)
 {
-    uint16_t a;
-    if ((uint16_t)x >= 0x140)
-        x = x >= 0x140 ? 0x13F : 0;
-    x = (short)((x - draw_hscroll) & 0x1FF);
-    y = (short)((y + draw_vscroll) & 0x1FF);
-    a = (uint16_t)(((y & 0xFFF8) << 4) + ((x >> 3) << 1));
-    return (uint32_t)a << 16 | 3;
+    v &= 0x1FF;
+    return v >= 0x100 ? v - 0x200 : v;
+}
+
+/* The plane A cell at screen x (kept within the view) and y of the picture last drawn (draw_hscroll,
+   draw_vscroll), and the n - 1 cells after it OR-ed in. */
+static uint16_t plane_a_cells(short x, short y, int n)
+{
+    int mx, my;
+    uint16_t c = 0;
+    if (x < -view_ex)
+        x = -view_ex;
+    if (x > 0x13F + view_ex)
+        x = 0x13F + view_ex;
+    mx = map_scroll_x + sext9(hscroll_a - draw_hscroll) + x;
+    my = map_scroll_y - sext9(vscroll_a - draw_vscroll) + y;
+    for (; n > 0; n--, mx += 8)
+        c |= gfx_get(LAYER_A, mx >> 3, my >> 3);
+    return c;
 }
 
 /* cell_priority_at (007812): 0x8000 unless the plane A cell at screen x, y has priority. */
 uint16_t cell_priority_at(short x, short y)
 {
-    vdp_ctrl_w32(plane_a_read_cmd(x, y));
-    return (uint16_t)~vdp_data_r16() & 0x8000;
+    return (uint16_t)~plane_a_cells(x, y, 1) & 0x8000;
 }
 
-/* plane_cell_at (007856): the plane A cell at screen x, y; the VDP keeps reading the next cells. */
+/* plane_cell_at (007856): the plane A cell at screen x, y. */
 uint16_t plane_cell_at(short x, short y)
 {
-    vdp_ctrl_w32(plane_a_read_cmd(x, y));
-    return vdp_data_r16();
+    return plane_a_cells(x, y, 1);
+}
+
+/* The plane A cells at screen x, y and the n - 1 after it, OR-ed. */
+uint16_t plane_cells_at(short x, short y, int n)
+{
+    return plane_a_cells(x, y, n);
 }
 
 /* InitSceneryScripts (007894): up to 16 animated scenery scripts of map n (script table ROM 0x15300A, frame
    sets ROM 0x1536E8; set 0 picks tiles by mission variant from ROM 0x1D5826, set 0xC4 unpacks them from
-   ROM 0x1D886E into script_buf), then the backdrop palette cycling (anim1) and tile animation (anim2). */
+   ROM 0x1D886E into script_buf), then the backdrop tile animations anim1 and anim2. */
 void InitSceneryScripts(short map)
 {
     struct scenery_script *s = scenery_scripts;
@@ -806,17 +661,15 @@ void anim2_step(uint16_t dt)
     dma_queue_add(src + 0x80, anim2_data[1], 0x40);
 }
 
-/* write_vdp_16l (007A9E): 16 longs at set + (set + frame) to the VDP data port. */
-static void write_vdp_16l(uint32_t set, uint16_t frame)
+/* write_vdp_16l (007A9E): 16 longs at set + (set + frame) to VDP command cmd (tile data). */
+static void write_vdp_16l(uint32_t cmd, uint32_t set, uint16_t frame)
 {
     uint32_t p = set + (int16_t)ROM16(set + frame);
-    int i;
-    for (i = 0; i < 32; i++)
-        vdp_data_w16(ROM16(p + i * 2));
+    tiles_from(cmd_addr(cmd), p, 32);
 }
 
-/* anim1_step (007A2C): next frame (of 3) of the palette cycling: two 32-colour sets (ROM 0x1D55C8,
-   0x1D5694) written to CRAM at anim1_pal, anim1_pal2. */
+/* anim1_step (007A2C): next frame (of 3) of the tile animation: two 2-tile sets (ROM 0x1D55C8, 0x1D5694)
+   written to the VDP commands anim1_pal, anim1_pal2 (VRAM writes in the game's data). */
 void anim1_step(uint16_t dt)
 {
     uint16_t f;
@@ -828,11 +681,8 @@ void anim1_step(uint16_t dt)
         f = 0;
     anim1_frame = f;
     vbl_refresh |= 0x80;
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(anim1_pal);
-    write_vdp_16l(0x1D55C8, f);
-    vdp_ctrl_w32(anim1_pal2);
-    write_vdp_16l(0x1D5694, f);
+    write_vdp_16l(anim1_pal, 0x1D55C8, f);
+    write_vdp_16l(anim1_pal2, 0x1D5694, f);
     vblank_tail(1);
 }
 
@@ -872,14 +722,13 @@ void AdvanceScenery(short dt)
         f += 6;
         f += (int16_t)be16(P68(f + frame * 2));
         vbl_refresh |= 0x80;
-        vdp_ctrl_w16(0x8F02);
         for (i = 0; i <= nblocks; i++, b += 4) {
-            vdp_ctrl_w32(ROM32(b));
+            uint16_t a = cmd_addr(ROM32(b));
             for (j = 0; j <= groups; j++, f += 32) {
                 const uint8_t *d = P68(f);
                 int k;
-                for (k = 0; k < 32; k += 2)
-                    vdp_data_w16(be16(d + k));
+                for (k = 0; k < 32; k += 2, a += 2)
+                    vram_w16(a, be16(d + k));
             }
         }
         vblank_tail(1);
@@ -902,8 +751,9 @@ uint16_t *put_cells_nx3(uint16_t *p, uint16_t tile, short cols)
 }
 
 /* init_mission_panel (007B8C): mission HUD: window from row 22, the 4 agent portraits (9 x 3 cells) and the
-   4-cell panel middle into tile_buf, DMA'd to the window; colour 15 at VRAM 0xBA80 and 0xED80; the 4
-   scanner blocks; empty panel_slots; clear the message state; the 30 message cells. */
+   4-cell panel middle into tile_buf, DMA'd to the window; colour 15 in the scanner tiles (VRAM 0xBA80) and
+   the 30 message tiles (0x76C on; in VRAM the last ones overlap the unused top of the window); the 4
+   agent panels' tiles; empty panel_slots; clear the message state; the 30 message cells. */
 void init_mission_panel(void)
 {
     uint16_t *p = tile_buf, tile;
@@ -912,7 +762,7 @@ void init_mission_panel(void)
     vdp_window = 0x833C;
     RefreshVdp();
     window_fill_1();
-    vdp_ctrl_w16(0x9296);
+    gfx_window(LAYER_W, 22);
     p = put_cells_nx3(p, 0x8700, 9);
     p = put_cells_nx3(p, 0x8700 + 27, 9);
     p += 4;
@@ -931,9 +781,8 @@ void init_mission_panel(void)
     msg_time = 0;
     message_last = 0;
     message_dirty = 0;
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0x7C8A0003);
     for (i = 0; i < 30; i++)
-        vdp_data_w16((uint16_t)(0x876C + i));
-    vdp_fill(0xFFFF, 0x6D800003, 0x1E0);
+        vram_w16((uint16_t)(0xFC8A + i * 2), (uint16_t)(0x876C + i));
+    for (i = 0; i < 0x1E0; i++)
+        gfx_tile_word((uint32_t)(0x76C << 5) + i * 2, 0xFFFF);
 }

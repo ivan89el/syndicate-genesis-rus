@@ -127,6 +127,18 @@ void ShowFailedMessage(void)
 
 asm("\t.byte\t0x00,0x00");
 
+/* Port: the training hint, with the keyboard key in place of the pad combination (controls.c actions). */
+static char *training_text(void)
+{
+    static const char *keys[11] = {0, 0, 0, 0, "G", "G", "T", "Q", "R", "E", "DEL"};
+    static char buf[48];
+    char *s = training_texts[training_step][language];
+    if (!keys[training_step])
+        return s;
+    snprintf(buf, sizeof buf, "%s%s", keys[training_step], strchr(s, ' '));
+    return buf;
+}
+
 short TrainingMessages(void)
 {
     int32_t unused;
@@ -150,7 +162,7 @@ short TrainingMessages(void)
     }
     if (!hud_msg) {
         if (training_timer < 800 || clock.b6)
-            SetMessage(training_texts[training_step][language]);
+            SetMessage(training_text());
         else
             SetMessage("");
         hud_msg = -1;
@@ -298,7 +310,7 @@ void PauseGame(void)
         UploadMessage();
         cx = cam_x;
         cy = cam_y;
-        while (*(char *)&abort_flag >= 0) {
+        while (*(char *)&abort_flag >= 0 && !(host_actions() & ACT_QUIT)) {
             *(int32_t *)&clock = saved_clock;
             frame_ticks = saved_ticks;
             vbl_count = saved_vbl;
@@ -323,7 +335,7 @@ void PauseGame(void)
             FlushDma();
             FrameEnd();
         }
-        if (PAD4 == -1) {
+        if (PAD4 == -1 || host_actions() & ACT_QUIT) {
             game_flags |= 8;
             game_flags &= ~1;
         } else {
@@ -1854,7 +1866,7 @@ void DriveVehicle(struct obj *pdriver, struct obj *pcar)
         return;
     if (!((struct vehicle *)car)->top_speed)
         return;
-    if ((short)driver->flags < 0 && ((uint16_t)(cursor_x / 128 - view_cell_x - 2) >= 0x24 || (uint16_t)(cursor_y / 128 - view_cell_y - 2) >= 0x28)) {
+    if ((short)driver->flags < 0 && ((uint16_t)(cursor_x / 128 - view_cell_x - 2 + view_ex / 8) >= 0x24 + view_ex / 4 || (uint16_t)(cursor_y / 128 - view_cell_y - 2 + view_above / 4) >= 0x28 + (view_above + view_below - 48) / 4)) {
         driver->speed = 0;
         *(int32_t *)&cursor_x = *(int32_t *)&car->x;
         return;
@@ -1901,7 +1913,7 @@ void DriveVehicle(struct obj *pdriver, struct obj *pcar)
             else
                 probe_y -= s;
         }
-        if ((short)driver->flags < 0 && ((uint16_t)(cursor_x / 128 - view_cell_x - 2) >= 0x24 || (uint16_t)(cursor_y / 128 - view_cell_y - 2) >= 0x28)) {
+        if ((short)driver->flags < 0 && ((uint16_t)(cursor_x / 128 - view_cell_x - 2 + view_ex / 8) >= 0x24 + view_ex / 4 || (uint16_t)(cursor_y / 128 - view_cell_y - 2 + view_above / 4) >= 0x28 + (view_above + view_below - 48) / 4)) {
             driver->speed = 0;
             *(int32_t *)&cursor_x = *(int32_t *)&car->x;
             return;

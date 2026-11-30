@@ -54,3 +54,23 @@ $(RB):
 
 toolchain:
 	tools/match/setup_toolchain.sh
+
+# Cross-compiled Windows build of the native port: syndicate.exe and SDL3.dll.
+WIN_BUILD := $(BUILD)/win
+WIN_DEPS  := $(BUILD)/win-deps
+SDL3_VER  := 3.4.20
+SDL3_WIN  := $(WIN_DEPS)/SDL3-$(SDL3_VER)/x86_64-w64-mingw32
+
+.PHONY: win
+
+$(SDL3_WIN):
+	mkdir -p $(WIN_DEPS)
+	curl -fL https://github.com/libsdl-org/SDL/releases/download/release-$(SDL3_VER)/SDL3-devel-$(SDL3_VER)-mingw.tar.gz | tar xz -C $(WIN_DEPS)
+
+$(WIN_BUILD)/CMakeCache.txt: | $(SDL3_WIN)
+	cmake -S . -B $(WIN_BUILD) -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake \
+		-DCMAKE_PREFIX_PATH=$(abspath $(SDL3_WIN))
+
+win: | $(WIN_BUILD)/CMakeCache.txt
+	cmake --build $(WIN_BUILD) -j --target syndicate
+	cp $(SDL3_WIN)/bin/SDL3.dll .

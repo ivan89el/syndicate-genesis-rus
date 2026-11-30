@@ -1,12 +1,11 @@
-/* Movies, from movie.s: full frames (LZSS) and delta frames (LZSS bytes XORed into the frame, a 0 byte
-   followed by a skip count) decoded into a 512-tile bitmap at _objects, shown double-buffered on plane B. */
+/* Movies, from movie.s: the frames (gfx/intro/; in the ROM full and delta LZSS frames) copied into a
+   512-tile bitmap at _objects, shown double-buffered on plane B. */
 #include <string.h>
 #include "sys.h"
 #include "movie.h"
 
 extern char objects[];
 extern uint16_t screen_tile_base;
-extern uint32_t movie_ptr, movie_end;
 extern short movie_frame;
 
 /* Map a 32x16-cell picture at cell 4, 2 with tiles numbered down the columns from tile. */
@@ -41,76 +40,22 @@ void MovieShow(void)
     vscroll_b ^= 0x100;
     if (vscroll_b & 0x100)
         tile += 0x200;
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(vdp_vram_write((uint16_t)(tile << 5)));
     for (i = 0; i < 0x4000; i += 2)
-        vdp_data_w16(be16(p + i));
+        gfx_tile_word((uint32_t)(tile << 5) + i, be16(p + i));
 }
 
-static void out_mem(void *ctx, uint8_t b)
-{
-    uint8_t **d = ctx;
-    *(*d)++ = b;
-}
-
-/* movie_key_frame (004F3A): unpack the full frame (word length, LZSS) into _objects. */
-static const uint8_t *key_frame(const uint8_t *src)
-{
-    uint8_t *dst = (uint8_t *)objects;
-    return lzss_decode(src + 2, be16(src), 1, out_mem, &dst);
-}
-
-static uint32_t align2(const uint8_t *p)
-{
-    return (A68(p) + 1) & ~1u;
-}
-
-/* movie_open (004ECA): start the movie at addr (long length, then the frames). */
+/* movie_open (004ECA): start the movie at addr (its frames are in gfx/intro/), frame 0 into _objects. */
 void MovieOpen(uint32_t addr)
 {
-    const uint8_t *p = P68(addr);
-    movie_end = addr + 4 + be32(p);
-    movie_ptr = align2(key_frame(p + 4));
+    memcpy(objects, host_movie_frame(0), 0x4000);
     movie_frame = 0;
 }
 
-struct delta {
-    uint8_t *dst;
-    int skip;
-};
-
-static void out_delta(void *ctx, uint8_t b)
-{
-    struct delta *d = ctx;
-    if (d->skip) {
-        d->dst += b;
-        d->skip = 0;
-    } else if (!b)
-        d->skip = 1;
-    else
-        *d->dst++ ^= b;
-}
-
-/* movie_delta_frame (004F48): word start offset, word length, LZSS bytes (window kept from the last
-   frame): each byte is XORed into the frame; a 0 makes the next byte a count of bytes left as they are. */
-static const uint8_t *delta_frame(const uint8_t *src)
-{
-    struct delta d;
-    d.dst = (uint8_t *)objects + be16(src);
-    d.skip = 0;
-    return lzss_decode(src + 4, (uint32_t)(int16_t)be16(src + 2), 0, out_delta, &d);
-}
-
-/* movie_step (004EEE): decode the next frame; returns its number, -1 after the last. */
+/* movie_step (004EEE): the next frame into _objects; returns its number, -1 after the last. */
 short MovieStep(void)
 {
-    const uint8_t *p;
-    if (movie_ptr >= movie_end)
+    if (movie_frame + 1 >= host_movie_frames())
         return -1;
-    p = P68(movie_ptr);
-    if (be16(p) == 0xFFFF)
-        movie_ptr = align2(key_frame(p + 2));
-    else
-        movie_ptr = align2(delta_frame(p));
+    memcpy(objects, host_movie_frame(movie_frame + 1), 0x4000);
     return ++movie_frame;
 }

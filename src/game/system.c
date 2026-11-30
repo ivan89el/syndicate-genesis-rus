@@ -8,6 +8,9 @@ extern void GameFlow(void);
 extern void load_rom_tables(void);
 
 static jmp_buf reset_jmp;
+extern uint16_t map_scroll_x, map_scroll_y, fixed_sprite_len;
+
+struct hw_sprite sprite_list[GFX_SPRITES];
 
 /* The program's exit(): back in main_entry the next VBlank resets the console. */
 void game_exit(void)
@@ -100,54 +103,63 @@ void hw_start(void)
     main_entry();
 }
 
-/* vdp_init_regs (00418A) */
-static const uint16_t vdp_init_regs[] = {
-    0x8014, 0x8164, 0x855C, 0x8600, 0x8700, 0x8800, 0x8900, 0x8B00,
-    0x8C81, 0x8D2F, 0x8E00, 0x9100, 0x9299, 0
-};
+/* VRAM write: the cell of a plane or the window, or tile data. On the mission screen
+   the planes are drawn from the map data and only the window (from vdp_window) takes cells. */
+void vram_w16(uint16_t addr, uint16_t v)
+{
+    int l = -1;
+    uint16_t base = 0;
+    if (vdp_planes[1] == 0x8406) {
+        base = (uint16_t)((vdp_window & 0x3C) << 10);
+        if (addr >= base)
+            l = LAYER_W;
+    } else if (addr >= 0xE000) {
+        l = LAYER_B;
+        base = 0xE000;
+    } else if (addr >= 0xC000) {
+        l = LAYER_A;
+        base = 0xC000;
+    }
+    if (l >= 0)
+        gfx_put(l, ((addr - base) % plane_pitch) >> 1, (addr - base) / plane_pitch, v);
+    else
+        gfx_tile_word(addr, v);
+}
 
-/* vdp_init (003956): handlers, VDP registers, PAL/NTSC, clear CRAM/VRAM/VSRAM, plane defaults. */
+void tiles_from(uint32_t ofs, uint32_t src, unsigned words)
+{
+    for (; words; words--, ofs += 2, src += 2)
+        gfx_tile_word(ofs, bus_read16(src));
+}
+
+/* vdp_init (003956): handlers, the VDP set-up (vdp_init_regs: planes A 0xC000, B and the window 0xE000,
+   window from row 25, H40, HBlank every 50 lines), clear CRAM, VRAM and the scrolls, plane defaults. */
 void vdp_init(void)
 {
-    const uint16_t *r;
-
     hint_handler = hblank_handler;
     vint_handler = vblank_handler;
-    vdp_ctrl_w16(0x8004);
-    vdp_ctrl_w16(0x8144);
+    gfx_hint(-1);
+    gfx_display(1);
     WaitFrame();
     WaitFrame();
-    for (r = vdp_init_regs; *r; r++)
-        vdp_ctrl_w16(*r);
-    if (vdp_status() & 1) {
-        is_pal = 0xFF;
-        refresh_hz = 50;
-        vdp_ctrl_w16(0x8A2A);
-    } else {
-        is_pal = 0;
-        refresh_hz = 60;
-        vdp_ctrl_w16(0x8A31);
-    }
+    gfx_backdrop(0);
+    gfx_shadow(0);
+    gfx_window(LAYER_B, 25);
+    gfx_line_scroll(0, 0, 0);
+    is_pal = 0;
+    refresh_hz = 60;
+    gfx_hint(0x31);
     ntsc_step = is_pal + 1;
     ntsc_cycle = 5;
     WaitFrame();
     clear_cram_tiles();
-    vdp_ctrl_w16(0x8174);
-    vdp_ctrl_w16(0x8F01);
-    vdp_ctrl_w16(0x93FF);
-    vdp_ctrl_w16(0x94FF);
-    vdp_ctrl_w16(0x9500);
-    vdp_ctrl_w16(0x9600);
-    vdp_ctrl_w16(0x9780);
-    vdp_ctrl_w32(0x40000080);
-    vdp_data_w16(0);
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0x40000010);
-    {
-        int i;
-        for (i = 0; i < 20; i++)
-            vdp_data_w32(0);
-    }
+    gfx_tiles_clear();
+    gfx_layer_clear(LAYER_A);
+    gfx_layer_clear(LAYER_B);
+    gfx_layer_clear(LAYER_W);
+    memset(gfx_sprite_table(), 0, 80 * sizeof(struct gfx_sprite));
+    gfx_scroll(LAYER_A, 0, 0);
+    gfx_scroll(LAYER_B, 0, 0);
     WaitFrame();
     set_plane_size(0);
     hscroll_a = hscroll_b = 0;
@@ -201,48 +213,39 @@ void palette_dim_step(void)
     WaitFrame();
     for (i = 0; i < 64; i++)
         palette[i] = dim(palette[i]);
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0xC0000000);
-    for (i = 0; i < 64; i++)
-        vdp_data_w16(palette[i]);
+    UploadPalette();
 }
 
 void ShadowOn(void)
 {
-    vdp_ctrl_w16(0x8C89);
+    gfx_shadow(1);
 }
 
 void ShadowOff(void)
 {
-    vdp_ctrl_w16(0x8C81);
+    gfx_shadow(0);
 }
 
 /* set_plane_size (003B42): 0: 64x64 cells, else 128x32. */
 void set_plane_size(uint16_t big)
 {
+    int l;
     plane_size = big;
-    if (big) {
-        vdp_ctrl_w16(0x9003);
-        plane_pitch = 0x100;
-    } else {
-        vdp_ctrl_w16(0x9011);
-        plane_pitch = 0x80;
-    }
+    plane_pitch = big ? 0x100 : 0x80;
+    for (l = LAYER_A; l <= LAYER_W; l++)
+        gfx_layer_size(l, big ? 128 : 64, big ? 32 : 64);
 }
 
-/* RefreshVdp (003B68): plane/window registers and the scroll values. */
+/* RefreshVdp (003B68): the scroll values (on the mission screen the map's position). */
 void RefreshVdp(void)
 {
-    vdp_ctrl_w16(vdp_planes[0]);
-    vdp_ctrl_w16(vdp_planes[1]);
-    vdp_ctrl_w16(vdp_window);
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0x7C000002);
-    vdp_data_w16(hscroll_a);
-    vdp_data_w16(hscroll_b);
-    vdp_ctrl_w32(0x40000010);
-    vdp_data_w16(vscroll_a);
-    vdp_data_w16(vscroll_b);
+    if (vdp_planes[1] == 0x8406) {
+        gfx_scroll(LAYER_A, -(int16_t)map_scroll_x, (int16_t)map_scroll_y);
+        gfx_scroll(LAYER_B, -(int16_t)map_scroll_x, (int16_t)map_scroll_y);
+        return;
+    }
+    gfx_scroll(LAYER_A, hscroll_a, vscroll_a);
+    gfx_scroll(LAYER_B, hscroll_b, vscroll_b);
 }
 
 static uint16_t *plane_buf(short buf)
@@ -410,10 +413,8 @@ void set_palette_line(short line, uint32_t src)
 void read_cram(void)
 {
     int i;
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0x20);
     for (i = 0; i < 64; i++)
-        palette[i] = vdp_data_r16();
+        palette[i] = gfx_palette[i];
 }
 
 /* blank_display (003E64): empty sprite list, shadow off, black CRAM, tiles 0 and 1. */
@@ -434,13 +435,8 @@ void BlankDisplay(void)
 void clear_cram_tiles(void)
 {
     int i;
-    vdp_ctrl_w32(0);
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0xC0000000);
-    for (i = 0; i < 32; i++) {
-        vdp_data_w32(0);
-        palette[i * 2] = palette[i * 2 + 1] = 0;
-    }
+    for (i = 0; i < 64; i++)
+        gfx_palette[i] = palette[i] = 0;
     vdp_fill(0, 0x40000000, 0x10);
     vdp_fill(0xFFFF, 0x40200000, 0x10);
 }
@@ -512,10 +508,8 @@ void half_bright(void)
 {
     int i;
     WaitVBlank();
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(0xC0000000);
     for (i = 0; i < 64; i++)
-        vdp_data_w16((palette[i] >> 1) & 0x666);
+        gfx_palette[i] = (palette[i] >> 1) & 0x666;
     UploadPalette();
     vblank_tail(1);
 }
@@ -536,27 +530,21 @@ uint16_t vram_alloc(uint16_t tiles)
 /* dma_to_tile (004076): DMA words from src to VRAM tile `tile`. */
 void dma_to_tile(uint32_t src, uint16_t tile, uint16_t words)
 {
-    uint32_t a = (uint32_t)(int16_t)tile << 7;
-    uint32_t cmd = (a & 0xFFFF0000) | ((a & 0xFFFF) >> 2);
-    dma_vram(src, cmd | 0x804000, words);
+    tiles_from((uint32_t)tile << 5, src, words);
 }
 
 /* dma_vram (004088): DMA words from src (68000 address) with command cmd (second word << 16 | first
-   word); the first word is written again by hand afterwards. */
+   word): to CRAM (first word 0xC000) or VRAM. */
 void dma_vram(uint32_t src, uint32_t cmd, uint16_t words)
 {
-    uint32_t s = (src >> 1) & 0x7FFFFF;
-    vdp_ctrl_w32(0x81748F02);
-    vdp_ctrl_w16(0x9700 | ((s >> 16) & 0xFF));
-    vdp_ctrl_w16(0x9600 | ((s >> 8) & 0xFF));
-    vdp_ctrl_w16(0x9500 | (s & 0xFF));
-    vdp_ctrl_w16(0x9400 | (words >> 8));
-    vdp_ctrl_w16(0x9300 | (words & 0xFF));
-    vdp_ctrl_w16((uint16_t)cmd);
-    vdp_ctrl_w16((uint16_t)(cmd >> 16));
-    vdp_ctrl_w16((uint16_t)cmd);
-    vdp_ctrl_w16((cmd >> 16) & 0x7F);
-    vdp_data_w16(bus_read16(src));
+    uint16_t a = cmd_addr(cmd << 16 | cmd >> 16);
+    if ((cmd & 0xC000) == 0xC000) {
+        for (a >>= 1; words; words--, src += 2, a++)
+            gfx_palette[a & 0x3F] = bus_read16(src) & 0xEEE;
+        return;
+    }
+    for (; words; words--, src += 2, a += 2)
+        vram_w16(a, bus_read16(src));
 }
 
 /* ResetDmaQueue (0040D0) */
@@ -591,10 +579,9 @@ void FlushDma(void)
 /* vdp_fill (00410E): write value count times at VDP command cmd. */
 void vdp_fill(uint16_t value, uint32_t cmd, short count)
 {
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(cmd);
-    for (; count > 0; count--)
-        vdp_data_w16(value);
+    uint16_t a = cmd_addr(cmd);
+    for (; count > 0; count--, a += 2)
+        vram_w16(a, value);
 }
 
 /* WaitDmaClear (004126): DMA is instant here. */
@@ -754,6 +741,7 @@ void ResetSprites(void)
     sprite_list[1].size_link = 0x300;
     sprite_list[1].attr = 0;
     sprite_list[1].x = 0;
+    sprite_src[0].sheet = sprite_src[1].sheet = -1;
 }
 
 /* LinkSprites (004404): the link field of every sprite in the list. */
@@ -774,7 +762,31 @@ void EndSprites(void)
 /* dma_sprite_list (004426) */
 void dma_sprite_list(void)
 {
-    dma_vram(A68(sprite_list), 0x827800, (uint16_t)((sprite_len + 8) >> 1));
+    gfx_sprites((struct gfx_sprite *)sprite_list, sprite_src, (sprite_len + 8) >> 3, hud_sprites(fixed_sprite_len));
+}
+
+/* The first HUD sprite on the mission screen: the ones after the 2 FixedSprites queued at fixed. */
+unsigned hud_sprites(uint16_t fixed)
+{
+    return vdp_planes[1] == 0x8406 ? fixed / 8u + 3 : GFX_SPRITES;
+}
+
+struct gfx_sprite_src sprite_src[GFX_SPRITES];
+static int src_sheet = -1;
+static uint16_t src_base;
+
+void sprite_source(int sheet, uint16_t base)
+{
+    src_sheet = sheet;
+    src_base = base;
+}
+
+/* The source of the sprite at sprite_len, whose cell word is attr. */
+void sprite_src_set(uint16_t attr)
+{
+    struct gfx_sprite_src *s = &sprite_src[sprite_len >> 3];
+    s->sheet = (int16_t)src_sheet;
+    s->index = (uint16_t)((attr & 0x7FF) - src_base);
 }
 
 /* Sprite pieces (size word, tile word) are read from their 68000 address; each queue routine returns
@@ -788,6 +800,7 @@ static uint32_t put_sprite(uint32_t piece, short x, short y, uint16_t tile)
     s->size_link = bus_read16(piece);
     s->attr = tile + bus_read16(piece + 2);
     s->x = x;
+    sprite_src_set(s->attr);
     return piece + 4;
 }
 
@@ -826,7 +839,7 @@ uint32_t queue_sprite_yflip(uint32_t piece, short x, short y, uint16_t tile)
     return put_sprite(piece, x + 0x80, 0x148 - y, tile);
 }
 
-/* The _lim variants drop the piece when the list holds 75 sprites. */
+/* The _lim variants drop the piece when the list is full (75 sprites in the original). */
 uint32_t queue_sprite_lim(uint32_t piece, short x, short y, uint16_t tile)
 {
     return queue_sprite_hw_lim(piece, x + 0x80, y + 0x80, tile);
@@ -834,28 +847,28 @@ uint32_t queue_sprite_lim(uint32_t piece, short x, short y, uint16_t tile)
 
 uint32_t queue_sprite_hw_lim(uint32_t piece, short x, short y, uint16_t tile)
 {
-    if (sprite_len >= 0x258)
+    if (sprite_len >= (GFX_SPRITES - SPRITE_ROOM) * 8)
         return piece + 4;
     return put_sprite(piece, x, y, tile);
 }
 
 uint32_t queue_sprite_bottom_lim(uint32_t piece, short x, short y, uint16_t tile)
 {
-    if (sprite_len >= 0x258)
+    if (sprite_len >= (GFX_SPRITES - SPRITE_ROOM) * 8)
         return piece + 4;
     return put_sprite(piece, x + 0x80, y - piece_height(piece) + 0x78, tile);
 }
 
 uint32_t queue_sprite_yflip_bottom_lim(uint32_t piece, short x, short y, uint16_t tile)
 {
-    if (sprite_len >= 0x258)
+    if (sprite_len >= (GFX_SPRITES - SPRITE_ROOM) * 8)
         return piece + 4;
     return put_sprite(piece, x + 0x80, 0x140 - (y + piece_height(piece)), tile);
 }
 
 uint32_t queue_sprite_yflip_lim(uint32_t piece, short x, short y, uint16_t tile)
 {
-    if (sprite_len >= 0x258)
+    if (sprite_len >= (GFX_SPRITES - SPRITE_ROOM) * 8)
         return piece + 4;
     return put_sprite(piece, x + 0x80, 0x148 - y, tile);
 }
@@ -1221,9 +1234,29 @@ static void out_mem(void *ctx, uint8_t b)
     *(*d)++ = b;
 }
 
+/* A graphic loaded from its PNG file instead of the packed data at src: its data, and the window left as
+   unpacking it leaves it. */
+static const uint8_t *unpacked_gfx(const uint8_t *src, uint32_t *n)
+{
+    const uint8_t *g = host_unpacked(A68(src) - 2, n);
+    uint32_t i;
+    if (!g)
+        return 0;
+    memset(grid_bytes, 0, 0x3FC * 4);
+    for (i = 0; i < *n; i++)
+        grid_bytes[(0xFEE + i) & 0xFFF] = g[i];
+    return g;
+}
+
 /* unpack (004836): unpack len bytes at src to dst (bytes in memory order); returns the end of dst. */
 uint8_t *unpack(const uint8_t *src, uint32_t len, uint8_t *dst)
 {
+    uint32_t n;
+    const uint8_t *g = unpacked_gfx(src, &n);
+    if (g) {
+        memcpy(dst, g, n);
+        return dst + n;
+    }
     lzss_decode(src, len, 1, out_mem, &dst);
     return dst;
 }
@@ -1239,31 +1272,15 @@ void *UnpackToBuffer(void *src, int32_t len)
     return tile_buf;
 }
 
-struct vram_out {
-    uint16_t count;
-    uint8_t hi;
-};
-
-/* vram_put_byte (004986): pair the unpacked bytes into words for the data port. */
-static void out_vram(void *ctx, uint8_t b)
-{
-    struct vram_out *o = ctx;
-    if (++o->count & 1)
-        o->hi = b;
-    else
-        vdp_data_w16((uint16_t)(o->hi << 8 | b));
-}
-
-/* unpack_to_vram (0048C8): unpack straight to VRAM address vram; returns the bytes written. */
+/* unpack_to_vram (0048C8): unpack tile data to tile store offset vram; returns the bytes written. */
 uint16_t unpack_to_vram(const uint8_t *src, uint32_t len, uint16_t vram)
 {
-    struct vram_out o = {0, 0};
-    vdp_ctrl_w16(0x8F02);
-    vdp_ctrl_w32(vdp_vram_write(vram));
-    lzss_decode(src, len, 1, out_vram, &o);
-    if (o.count & 1)
-        out_vram(&o, 0);
-    return o.count;
+    uint32_t n;
+    const uint8_t *g = unpacked_gfx(src, &n);
+    if (!g)
+        untranslated("unpack_to_vram: packed tiles that are not in gfx/");
+    gfx_tile_bytes(vram, g, n);
+    return (uint16_t)n;
 }
 
 /* Outcode against the 32x24 bitmap: bit 7 x < 0, bit 6 x >= 32, bit 1 y < 0, bit 0 y >= 24. */

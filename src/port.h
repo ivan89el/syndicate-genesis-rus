@@ -1,9 +1,9 @@
-/* What the game code sees of the machine: RAM and ROM images, 68000 addresses, the VDP and the host. */
+/* What the game code sees of the machine: RAM and ROM images, 68000 addresses, the renderer and the host. */
 #ifndef PORT_H
 #define PORT_H
 
 #include <stdint.h>
-#include "host/vdp.h"
+#include "host/gfx.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,6 +21,8 @@ static inline void *P68(uint32_t a)
     return a >= 0xFF0000 ? (void *)(ram + (a & 0xFFFF)) : (void *)(rom + a);
 }
 uint32_t A68(const void *p);
+/* The 68000's view of a word at address a (ROM big-endian, RAM native but for the big-endian ranges). */
+uint16_t bus_read16(uint32_t a);
 
 /* Big-endian reads of ROM data. */
 static inline uint16_t be16(const void *p)
@@ -58,9 +60,9 @@ extern int int_mask;
 extern void (*vint_handler)(void);
 extern void (*hint_handler)(void);
 
-/* One video frame: render the VDP picture (HBlank interrupts on their lines), present it, read the
-   input, pace to the refresh rate, then the VBlank interrupt. Every wait for something an interrupt
-   changes runs through this. */
+/* One video frame: draw the picture (and the HBlank interrupts of the frame), present it, read the input,
+   pace to the refresh rate, then the VBlank interrupt. Every wait for something an interrupt changes runs
+   through this. */
 void host_frame(void);
 
 /* Pad buttons held (bit set = pressed). */
@@ -69,6 +71,14 @@ enum {
     BTN_B = 0x10, BTN_C = 0x20, BTN_A = 0x40, BTN_START = 0x80
 };
 unsigned host_buttons(int pad);
+
+/* Mission actions held on player 1's keyboard and gamepad (bit set = pressed). */
+enum {
+    ACT_PANIC = 1, ACT_SLEEP = 2, ACT_GUARD = 4, ACT_DESTRUCT = 8, ACT_GROUP = 0x10, ACT_DROP = 0x20,
+    ACT_PREV = 0x40, ACT_NEXT = 0x80, ACT_AGENT1 = 0x100, /* ACT_AGENT1 << n: agent n */
+    ACT_QUIT = 0x1000
+};
+unsigned host_actions(void);
 
 /* Sound: play the track at ROM address track; stop the music; play sample n, replacing the one playing;
    is one playing. */
@@ -82,6 +92,28 @@ const char *host_text(uint32_t slot);
 
 /* Briefing of mission in language: the title string, the description string right after it. */
 const char *host_brief(int language, int mission);
+
+/* Graphics from the PNG files: the unpacked data of the packed graphic whose length word is at ROM
+   address addr (NULL when that is not one), its size in *bytes; the intro movie's frames (16 KB of tile
+   data each). */
+const uint8_t *host_unpacked(uint32_t addr, uint32_t *bytes);
+/* The sprite sheet (gfx_sheet) of the graphic at ROM address addr (as unpack_tiles_at takes it). */
+int host_sheet(uint32_t addr);
+/* The same sheet with every set pixel in colour (for the 1-bit graphics). */
+int host_sheet_ink(uint32_t addr, int colour);
+/* The picture (gfx_picture) of the static screen whose packed map is at ROM address map. */
+int host_picture(uint32_t map);
+int host_movie_frames(void);
+const uint8_t *host_movie_frame(int n);
+
+/* The maps' gaps layers: the blocks under the buildings of map number map (1-51, the first mission using it),
+   from patches/map_NN.txt (lines "col row cell0 cell1", cells in hex with the tile a map tile bank
+   index; none without the file), each handed to put. */
+void host_map_gaps(int map, void (*put)(int col, int row, uint16_t cell0, uint16_t cell1));
+
+/* Saved games: read slot n (0-3) into buf (1 when it holds size bytes), write buf to it. */
+int host_load_slot(int n, void *buf, unsigned size);
+int host_save_slot(int n, const void *buf, unsigned size);
 
 /* Untranslated code reached: report and stop. */
 void untranslated(const char *what);

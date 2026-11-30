@@ -1,0 +1,18 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Syndicate (Genesis)",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Mega Drive ROM of Syndicate (USA, Europe).",
+      "formats": [{ "type": "file", "extensions": ["md", "gen", "bin"] }],
+      "dumps": [{ "name": "USA, Europe", "size": 2097152, "crc32": "95bbf87b" }]
+    }
+  ],
+  "start": {
+    "program": ["syndicate.exe", "syndicate"],
+    "args": ["--rom", "{input:game}"]
+  },
+  "saves": ["{install}/save"]
+}

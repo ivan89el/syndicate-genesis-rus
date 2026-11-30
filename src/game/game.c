@@ -33,17 +33,19 @@ void DrawSprites(void)
     BlankSprites();
 }
 
-void PlayGame(void)
+void PlayGame(char loaded)
 {
     uint32_t warmup;
     unsigned short i;
     unsigned char saved_ticks;
     int32_t u1, u2, u3, u4;
 
-    GameSetup();
-    DecodePasscode();
-    CheckCheats();
-    strategy_sel = 1;
+    if (!loaded) {
+        GameSetup();
+        DecodePasscode();
+        CheckCheats();
+        strategy_sel = 1;
+    }
     u1 = (&cur_screen)[1] - (&cur_screen)[0];
     while (!(game_flags & 0x10)) {
         if (!strategy_sel) {

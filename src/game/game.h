@@ -1,7 +1,7 @@
 #include "syn.h"
 
 extern void DrawSprites(void);
-extern void PlayGame(void);
+extern void PlayGame(char loaded);
 extern void EventStub();
 extern void MissionFailedB(void);
 extern void MissionFailed(void);

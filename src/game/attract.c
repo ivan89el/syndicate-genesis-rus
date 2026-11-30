@@ -25,6 +25,7 @@
 #include "scroll.h"
 #include "sound.h"
 #include "system.h"
+#include "save.h"
 
 short InfoScreen(unsigned short kind)
 {
@@ -457,6 +458,10 @@ short StrategyScreens(void)
             ResearchScreen();
             break;
         case 7:
+            break;
+        case 8:
+            strategy_sel = (unsigned char)(prev_screen - 1) < 6 ? prev_screen : 1;
+            SaveLoadScreen(1);
             break;
         default:
             strategy_sel = 1;

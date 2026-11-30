@@ -1,0 +1,1 @@
+- people walking is kinda jumpy, as if it happens once per few frames

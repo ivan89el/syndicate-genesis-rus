@@ -501,8 +501,8 @@ void ChooseCamera(void)
             ay = (p1->y >> 5) - 96;
             bx = (p2->x >> 4) - 160;
             by = (p2->y >> 5) - 96;
-            visible = (uint16_t)(ax - cam_x + 160) <= 480 && (uint16_t)(ay - cam_y + 88) <= 264 ? 1 : 0;
-            visible += (uint16_t)(bx - cam_x + 160) <= 480 && (uint16_t)(by - cam_y + 88) <= 264 ? 2 : 0;
+            visible = (uint16_t)(ax - cam_x + 160 + view_ex) <= 480 + 2 * view_ex && (uint16_t)(ay - cam_y + 88 + view_above) <= 264 + view_above + view_below - 48 ? 1 : 0;
+            visible += (uint16_t)(bx - cam_x + 160 + view_ex) <= 480 + 2 * view_ex && (uint16_t)(by - cam_y + 88 + view_above) <= 264 + view_above + view_below - 48 ? 2 : 0;
             switch (visible) {
             case 0:
                 if ((int32_t)Distance((int32_t)ax - cam_x, (int32_t)ay - cam_y) <= (int32_t)Distance((int32_t)bx - cam_x, (int32_t)by - cam_y)) {

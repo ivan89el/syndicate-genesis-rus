@@ -94,7 +94,7 @@ void BlankSprites(void)
     struct hw_sprite *s;
     uint16_t n, link, y;
     int i;
-    if (sprite_len > 0x248)
+    if (sprite_len > (GFX_SPRITES - 8) * 8)
         return;
     n = (uint16_t)((sprite_len + 8) >> 3);
     s = (struct hw_sprite *)((uint8_t *)sprite_list + sprite_len + 8);
@@ -107,6 +107,7 @@ void BlankSprites(void)
         s->size_link = link;
         s->attr = 0;
         s->x = 1;
+        sprite_src[s - sprite_list].sheet = -1;
     }
     s[-1].size_link &= 0xFF00;
     sprite_len = (uint16_t)((uint8_t *)s - ((uint8_t *)sprite_list + 8));
@@ -305,6 +306,7 @@ static void setup_panel_screen(uint32_t layout)
     for (i = 0; i < n; i++)
         tile_buf2[i] = be16(tile_buf2 + i);
     plane_add_from_tile(1, 0, gfx_tile);
+    gfx_layer_picture(LAYER_B, 0, host_picture(layout), gfx_tile); /* port: the plane's picture */
     list_sel = list_count = 1;
     slot_sel |= (short)0xFF00;
 }
@@ -358,6 +360,7 @@ void LoadPanelGfx(uint32_t layout)
     d = (uint16_t)(old - tile_buf2[0]);
     for (i = 0; i < 1000; i++)
         tile_buf2[i] += d;
+    gfx_layer_picture(LAYER_B, 0, host_picture(layout), gfx_tile); /* port: the plane's picture */
 }
 
 /* set_cells_palette (00AB38): n cells at p: keep bits keep, add bits. */
@@ -416,7 +419,8 @@ static void screen_menu(uint32_t layout)
         gfx_tile = unpack_tiles(0x1B8D3A);
         t = vram_alloc(8);
         panel_attr = (uint16_t)(t + 0x6000);
-        vdp_fill(0xFFFF, vdp_vram_write((uint16_t)(t << 5)), 0x80);
+        for (i = 0; i < 0x80; i++)
+            gfx_tile_word((uint32_t)(t << 5) + i * 2, 0xFFFF);
     }
     vram_next = (uint16_t)((panel_attr & 0x7FF) + 8);
     saved = vram_next;
@@ -431,6 +435,9 @@ static void screen_menu(uint32_t layout)
     plane_add_by_palette(1, 0, 0xA000);
     unpack_map(layout, tile_buf);
     plane_add_by_palette(0, 0, 0xC000);
+    gfx_layer_picture(LAYER_B, 0, host_picture(0x1D9AAC), gfx_tile); /* port: the planes' pictures */
+    gfx_layer_picture(LAYER_B, 1, -1, 0);
+    gfx_layer_picture(LAYER_A, 0, host_picture(layout), gfx_tile);
     keep_screen = 0;
 }
 
@@ -460,6 +467,7 @@ void ScreenTitle2(void)
         tile_buf2[i] = c | 0x8000;
         tile_buf[i] = 0x8000;
     }
+    gfx_layer_picture(LAYER_B, 1, host_picture(0x1C0052), 0x680); /* port: the picture over the menu's */
 }
 
 /* ScreenMenu (00AD28) / ScreenMenu2 (00AD3C): menu screen ROM 0x1BF49A. */
@@ -477,7 +485,15 @@ void ScreenMenu2(void)
    left), tiles from panel_attr. */
 void FlagSprites(short x, short y)
 {
+    static int solid = -1; /* port: the 8 tiles of colour 15 at panel_attr */
     int i;
+    if (solid < 0) {
+        static const int16_t cells[16] = {0};
+        uint8_t image[64];
+        memset(image, 15, sizeof image);
+        solid = gfx_sheet(image, 8, 8, cells, 8);
+    }
+    sprite_source(solid, panel_attr & 0x7FF);
     X = (int16_t)(x + 0x80);
     Y = (int16_t)(y + 0x80);
     ATTR = (uint16_t)(panel_attr + 0x8000);
@@ -493,12 +509,14 @@ void FlagSprites(short x, short y)
         Y -= 0x1B;
         X += 0x10;
     }
+    sprite_source(-1, 0);
 }
 
 /* TitleSprites (00ADA2): the title logo sprites. */
 void TitleSprites(void)
 {
     int i;
+    sprite_source(host_sheet(0x1C01FC), 0x680); /* the title logo, at 0x680 */
     ATTR = 0x8680;
     X = 8;
     Y = 0xA8;
@@ -520,6 +538,7 @@ void TitleSprites(void)
         ATTR += 0xC;
         X += 0x20;
     }
+    sprite_source(-1, 0);
 }
 
 /* menu_box_row (00AE42): left tile t, n + 1 middle tiles, right tile into the plane B half (0x800 bytes
@@ -581,6 +600,7 @@ static void screen_brief(uint32_t pal, uint32_t map)
     load_font(7);
     unpack_map(map, tile_buf2);
     plane_add_by_palette(1, 0, 0x4000);
+    gfx_layer_picture(LAYER_B, 0, host_picture(map), gfx_tile); /* port: the plane's picture */
 }
 
 /* ScreenBriefA (00AEAA) / ScreenBriefB (00AEB8): the map is the first address the original loads, the

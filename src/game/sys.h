@@ -81,7 +81,15 @@ extern short text_y;
 extern uint16_t text_left;
 extern struct font_state font_states[8] __asm__("font_states");
 extern uint16_t sprite_len;
-extern struct hw_sprite sprite_list[80];
+/* The sprite list (RAM 0xFFFFB674, 80 entries, in the original): sprite_len is the byte offset of the
+   last entry. Queueing stops SPRITE_ROOM entries before the end. */
+extern struct hw_sprite sprite_list[GFX_SPRITES];
+enum { SPRITE_ROOM = 10 };
+/* Port: the picture of each sprite in the list: a sprite queued after sprite_source(sheet, base) shows the tiles
+   of sprite sheet `sheet` (host_sheet or gfx_sheet) from its cell word's tile - base on; sheet -1: none. */
+extern struct gfx_sprite_src sprite_src[GFX_SPRITES];
+void sprite_source(int sheet, uint16_t base);
+void sprite_src_set(uint16_t attr);
 extern uint16_t ram_CD86;
 
 /* Font descriptors in ROM (6 bytes each from 0x6DC): first character, glyph width, cell step or glyph
@@ -156,6 +164,7 @@ void ResetSprites(void);
 void LinkSprites(void);
 void EndSprites(void);
 void dma_sprite_list(void);
+unsigned hud_sprites(uint16_t fixed);
 uint32_t queue_sprite(uint32_t piece, short x, short y, uint16_t tile);
 uint32_t queue_sprite_hw(uint32_t piece, short x, short y, uint16_t tile);
 uint32_t queue_sprite_bottom(uint32_t piece, short x, short y, uint16_t tile);
@@ -200,10 +209,16 @@ void spr_q(struct spr *s);
 /* The next word of the piece data (dx/dy words between pieces). */
 int16_t spr_word(struct spr *s);
 
-/* VDP command for a VRAM write at addr in the halves order dma_vram takes. */
-static inline uint32_t vram_write_cmd(uint16_t addr) { return (uint32_t)(addr >> 14) << 16 | 0x4000 | (addr & 0x3FFF); }
-/* The same as the VDP takes it (first word << 16 | second word). */
+/* VRAM addresses as the game's code and data give them: tile data at tile * 32, the sprite table at
+   0xB800, the planes and the window from 0xC000 (which depends on the screen set-up). */
+void vram_w16(uint16_t addr, uint16_t v);
+/* The address of a VDP command long (first word << 16 | second word), and the command for an address. */
+static inline uint16_t cmd_addr(uint32_t cmd) { return (uint16_t)(((cmd >> 16) & 0x3FFF) | (cmd & 3) << 14); }
 static inline uint32_t vdp_vram_write(uint16_t addr) { return (uint32_t)(0x4000 | (addr & 0x3FFF)) << 16 | addr >> 14; }
+/* VDP command in the halves order dma_vram takes (second word << 16 | first word). */
+static inline uint32_t vram_write_cmd(uint16_t addr) { return (uint32_t)(addr >> 14) << 16 | 0x4000 | (addr & 0x3FFF); }
+/* Tile data words from 68000 address src to tile store byte offset ofs. */
+void tiles_from(uint32_t ofs, uint32_t src, unsigned words);
 
 /* The current map's tile shapes (ROM): a word offset per row, then a shape byte per tile. */
 extern uint32_t tile_map;
