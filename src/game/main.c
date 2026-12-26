@@ -114,7 +114,6 @@ void GameFlow(void)
     keep_screen = passcode_valid = 0;
     TitleScreen();
     keep_screen = 1;
-    LanguageSelect();
     Intro();
     keep_screen = 0;
     for (;;) {
