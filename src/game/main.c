@@ -106,10 +106,6 @@ void GameFlow(void)
     debug_capture = 0;
     two_players = 0;
     ram_B2F2 = ram_B5CC + 6;
-    if (btn_a && !btn_b && !btn_c)
-        language = 1;
-    if (!btn_a && !btn_b && btn_c)
-        language = 2;
     frame_wait = is_pal ? 3 : 4;
     keep_screen = passcode_valid = 0;
     TitleScreen();
