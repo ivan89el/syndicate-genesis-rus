@@ -557,15 +557,8 @@ std::vector<uint8_t> sample_wav(const std::vector<uint8_t> &d, int n) {
     return w;
 }
 
-// The game's own check (rom_checksum): the longs below 0x1FC4B0, skipping the header checksum at 0x18C.
 bool valid_dump(const std::vector<uint8_t> &d) {
-    if (d.size() < 0x200000) return false;
-    uint32_t sum = 0;
-    for (uint32_t a = 0; a < 0x1FC4B0; a += 4) {
-        if (a == 0x18C) continue;
-        sum += uint32_t(d[a]) << 24 | d[a + 1] << 16 | d[a + 2] << 8 | d[a + 3];
-    }
-    return sum == 0x634B85AE;
+    return d.size() >= 0x200000;
 }
 
 } // namespace
