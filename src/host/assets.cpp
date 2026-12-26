@@ -768,11 +768,19 @@ bool load(const std::string &dir, uint8_t *rom, std::string *err) {
     }
     for (int lang = 0; lang < 3; lang++) {
         std::ifstream f(dir + brief_file(lang), std::ios::binary);
-        if (!from_text(std::string(std::istreambuf_iterator<char>(f), {}), &briefs[lang]))
-            return no_glyph(brief_file(lang), std::count(briefs[lang].begin(), briefs[lang].end(), '\0') + 1);
-        if (!f || std::count(briefs[lang].begin(), briefs[lang].end(), '\0') != 2 * n_missions) {
-            *err = "Missing asset or not " + std::to_string(2 * n_missions) + " lines in " + dir + brief_file(lang);
-            return false;
+        if (f) {
+            if (!from_text(std::string(std::istreambuf_iterator<char>(f), {}), &briefs[lang]))
+                return no_glyph(brief_file(lang), std::count(briefs[lang].begin(), briefs[lang].end(), '\0') + 1);
+        }
+        if (lang == 0) {
+            if (!f || std::count(briefs[lang].begin(), briefs[lang].end(), '\0') != 2 * n_missions) {
+                *err = "Missing asset or not " + std::to_string(2 * n_missions) + " lines in " + dir + brief_file(lang);
+                return false;
+            }
+        } else {
+            while (std::count(briefs[lang].begin(), briefs[lang].end(), '\0') < 2 * n_missions) {
+                briefs[lang].push_back('\0');
+            }
         }
     }
     for (int n = 0; n < n_samples; n++)
