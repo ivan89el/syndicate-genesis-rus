@@ -90,4 +90,4 @@ The project has parts with different owners:
   stay © its original owners (Bullfrog Productions, Electronic Arts).
 - **Game data:** not included; it is extracted from your own ROM and stays © its original owners.
 - **Libraries:** `src/ymfm/` is [ymfm](https://github.com/aaronsgiles/ymfm) by Aaron Giles (BSD-3-Clause).
-  The Windows release includes SDL3 (zlib license).
+  The Windows release includes SDL3 (zlib license). 
