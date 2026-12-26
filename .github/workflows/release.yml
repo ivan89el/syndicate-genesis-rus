@@ -2,7 +2,8 @@ name: Release
 
 on:
   push:
-    tags: ["*"]
+    branches: [ master ]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -27,14 +28,22 @@ jobs:
 
       - name: Pack
         run: |
-          win=syndicate-$GITHUB_REF_NAME-Windows-x64
-          linux=syndicate-$GITHUB_REF_NAME-Linux-x64
+          win=syndicate-build-Windows-x64
+          linux=syndicate-build-Linux-x64
           mkdir $win $linux
           cp -r syndicate.exe SDL3.dll patches README.md recomplauncher.json $win
           cp -r syndicate patches README.md recomplauncher.json $linux
           zip -r $win.zip $win
           tar czf $linux.tar.gz $linux
-          echo "ASSETS=$win.zip $linux.tar.gz" >> $GITHUB_ENV
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: syndicate-builds
+          path: |
+            syndicate-build-Windows-x64.zip
+            syndicate-build-Linux-x64.tar.gz
+
 
       # The release notes (shown by RecompLauncher) are the tag's CHANGELOG.md section.
       - name: Create release
