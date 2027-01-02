@@ -33,7 +33,7 @@ jobs:
                 build-essential \
                 cmake \
                 ninja-build \
-                curl \
+                git \
                 file \
                 pkg-config \
                 libasound2-dev \
@@ -54,18 +54,16 @@ jobs:
                 libxkbcommon-dev \
                 wayland-protocols
 
-              mkdir -p /tmp/sdl3_src && cd /tmp/sdl3_src
-              curl -L https://libsdl.org -o sdl3.tar.gz
-              tar -xzf sdl3.tar.gz --strip-components=1
-              cmake -S . -B build -G Ninja \
+              REPO_PATH="libsdl-org/SDL.git"
+              git clone --depth 1 --branch release-3.2.8 "https://github.com{REPO_PATH}" /tmp/SDL3
+              cmake -S /tmp/SDL3 -B /tmp/SDL3/build -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_INSTALL_PREFIX=/usr/local \
                 -DSDL_TEST_LIBRARY=OFF \
                 -DSDL_TESTS=OFF
-              cmake --build build
-              cmake --install build
+              cmake --build /tmp/SDL3/build
+              cmake --install /tmp/SDL3/build
 
-              cd /workspace
               cmake -S . -B build/port -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_PREFIX_PATH=/usr/local
@@ -142,6 +140,10 @@ jobs:
           chmod +x dist/Syndicate.sh dist/syndicate/syndicate
 
       - name: Upload R36S ARM64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Syndicate-R36S-dArkOS-ARM64
+          path: dist/
         uses: actions/upload-artifact@v4
         with:
           name: Syndicate-R36S-dArkOS-ARM64
