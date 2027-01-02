@@ -1,0 +1,106 @@
+name: Build for R36S (dArkOS / PortMaster)
+
+on:
+  push:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  build-aarch64:
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            git \
+            pkg-config \
+            libasound2-dev \
+            libpulse-dev \
+            libudev-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libgl1-mesa-dev \
+            libgles2-mesa-dev \
+            libegl1-mesa-dev \
+            libx11-dev \
+            libxext-dev \
+            libxrandr-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxfixes-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            wayland-protocols
+
+      - name: Build and install SDL3
+        run: |
+          git clone --depth 1 --branch release-3.2.8 https://github.com /tmp/SDL3
+          cmake -S /tmp/SDL3 -B /tmp/SDL3/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DSDL_TEST_LIBRARY=OFF \
+            -DSDL_TESTS=OFF
+          cmake --build /tmp/SDL3/build
+          sudo cmake --install /tmp/SDL3/build
+
+      - name: Configure and build Syndicate
+        run: |
+          cmake -S . -B build/port -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH=/usr/local
+          cmake --build build/port
+
+      - name: Package for PortMaster (dArkOS)
+        run: |
+          mkdir -p dist/syndicate/libs
+          cp build/port/syndicate dist/syndicate/
+          cp -P /usr/local/lib/libSDL3.so* dist/syndicate/libs/
+
+          cat << 'EOF' > dist/Syndicate.sh
+          #!/bin/bash
+
+          XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+
+          if [ -d "/opt/system/Tools/PortMaster/" ]; then
+            controlfolder="/opt/system/Tools/PortMaster"
+          elif [ -d "/opt/tools/PortMaster/" ]; then
+            controlfolder="/opt/tools/PortMaster"
+          elif [ -d "$XDG_DATA_HOME/PortMaster/" ]; then
+            controlfolder="$XDG_DATA_HOME/PortMaster"
+          else
+            controlfolder="/roms/ports/PortMaster"
+          fi
+
+          source $controlfolder/control.txt
+          [ -f "${controlfolder}/mod_${CFW_NAME}.txt" ] && source "${controlfolder}/mod_${CFW_NAME}.txt"
+          get_controls
+
+          GAMEDIR="/$directory/ports/syndicate"
+          cd "$GAMEDIR"
+
+          export LD_LIBRARY_PATH="$GAMEDIR/libs:$LD_LIBRARY_PATH"
+          export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
+
+          pm_platform_helper "$GAMEDIR/syndicate"
+          ./syndicate --size 640 480
+
+          pm_finish
+          EOF
+
+          chmod +x dist/Syndicate.sh dist/syndicate/syndicate
+
+      - name: Upload R36S artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Syndicate-R36S-dArkOS
+          path: dist/
