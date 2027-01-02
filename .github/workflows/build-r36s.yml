@@ -1,4 +1,4 @@
-name: Build for R36S (dArkOS / PortMaster)
+name: Build for R36S (dArkOS4Clone ARM64)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-aarch64:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -15,57 +15,70 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential \
-            cmake \
-            ninja-build \
-            git \
-            pkg-config \
-            libasound2-dev \
-            libpulse-dev \
-            libudev-dev \
-            libdrm-dev \
-            libgbm-dev \
-            libgl1-mesa-dev \
-            libgles2-mesa-dev \
-            libegl1-mesa-dev \
-            libx11-dev \
-            libxext-dev \
-            libxrandr-dev \
-            libxcursor-dev \
-            libxi-dev \
-            libxfixes-dev \
-            libwayland-dev \
-            libxkbcommon-dev \
-            wayland-protocols
+      - name: Set up QEMU for ARM64
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
 
-      - name: Build and install SDL3
+      - name: Build inside ARM64 container
         run: |
-          git clone --depth 1 --branch release-3.2.8 https://github.com /tmp/SDL3
-          cmake -S /tmp/SDL3 -B /tmp/SDL3/build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr/local \
-            -DSDL_TEST_LIBRARY=OFF \
-            -DSDL_TESTS=OFF
-          cmake --build /tmp/SDL3/build
-          sudo cmake --install /tmp/SDL3/build
+          docker run --rm --platform linux/arm64 \
+            -v "${{ github.workspace }}:/workspace" \
+            -w /workspace \
+            arm64v8/ubuntu:24.04 bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y \
+                build-essential \
+                cmake \
+                ninja-build \
+                curl \
+                file \
+                pkg-config \
+                libasound2-dev \
+                libpulse-dev \
+                libudev-dev \
+                libdrm-dev \
+                libgbm-dev \
+                libgl1-mesa-dev \
+                libgles2-mesa-dev \
+                libegl1-mesa-dev \
+                libx11-dev \
+                libxext-dev \
+                libxrandr-dev \
+                libxcursor-dev \
+                libxi-dev \
+                libxfixes-dev \
+                libwayland-dev \
+                libxkbcommon-dev \
+                wayland-protocols
 
-      - name: Configure and build Syndicate
+              mkdir -p /tmp/sdl3_src && cd /tmp/sdl3_src
+              curl -L https://libsdl.org -o sdl3.tar.gz
+              tar -xzf sdl3.tar.gz --strip-components=1
+              cmake -S . -B build -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX=/usr/local \
+                -DSDL_TEST_LIBRARY=OFF \
+                -DSDL_TESTS=OFF
+              cmake --build build
+              cmake --install build
+
+              cd /workspace
+              cmake -S . -B build/port -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_PREFIX_PATH=/usr/local
+              cmake --build build/port
+
+              mkdir -p dist/syndicate/libs
+              cp build/port/syndicate dist/syndicate/ || cp syndicate dist/syndicate/
+              cp -P /usr/local/lib/libSDL3.so* dist/syndicate/libs/
+              file dist/syndicate/syndicate
+            '
+
+      - name: Create smart PortMaster launch script
         run: |
-          cmake -S . -B build/port -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH=/usr/local
-          cmake --build build/port
-
-      - name: Package for PortMaster (dArkOS)
-        run: |
-          mkdir -p dist/syndicate/libs
-          cp build/port/syndicate dist/syndicate/
-          cp -P /usr/local/lib/libSDL3.so* dist/syndicate/libs/
-
           cat << 'EOF' > dist/Syndicate.sh
           #!/bin/bash
 
@@ -88,19 +101,48 @@ jobs:
           GAMEDIR="/$directory/ports/syndicate"
           cd "$GAMEDIR"
 
-          export LD_LIBRARY_PATH="$GAMEDIR/libs:$LD_LIBRARY_PATH"
+          exec > "$GAMEDIR/log.txt" 2>&1
+
           export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 
+          # Проверяем наличие системной SDL3; если не найдена — используем локальную из libs/
+          if ! ldconfig -p 2>/dev/null | grep -q "libSDL3.so.0" && \
+             [ ! -f "/usr/lib/aarch64-linux-gnu/libSDL3.so.0" ] && \
+             [ ! -f "/usr/local/lib/libSDL3.so.0" ]; then
+            echo "System SDL3 not found, using bundled libs/"
+            export LD_LIBRARY_PATH="$GAMEDIR/libs:$LD_LIBRARY_PATH"
+          else
+            echo "Using system SDL3"
+          fi
+
+          # Автопоиск ROM-файла при первом запуске (если папка data ещё не создана)
+          ROM_ARG=""
+          if [ ! -d "$GAMEDIR/data" ]; then
+            ROM_FILE=$(find "$GAMEDIR" -maxdepth 1 -type f \( -iname "*.bin" -o -iname "*.gen" -o -iname "*.md" \) | head -n 1)
+            if [ -n "$ROM_FILE" ]; then
+              echo "Found ROM for extraction: $ROM_FILE"
+              ROM_ARG="--rom \"$ROM_FILE\""
+            fi
+          fi
+
           pm_platform_helper "$GAMEDIR/syndicate"
-          ./syndicate --size 640 480
+
+          # Проверяем, запускается ли бинарник напрямую; если не хватает системной glibc — запускаем через glibc242
+          if command -v glibc242 >/dev/null 2>&1 && ldd "$GAMEDIR/syndicate" 2>&1 | grep -q "GLIBC_.*not found"; then
+            echo "Using glibc242 wrapper"
+            eval glibc242 ./syndicate $ROM_ARG --size 640 480
+          else
+            echo "Launching natively"
+            eval ./syndicate $ROM_ARG --size 640 480
+          fi
 
           pm_finish
           EOF
 
           chmod +x dist/Syndicate.sh dist/syndicate/syndicate
 
-      - name: Upload R36S artifact
+      - name: Upload R36S ARM64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Syndicate-R36S-dArkOS
+          name: Syndicate-R36S-dArkOS-ARM64
           path: dist/
